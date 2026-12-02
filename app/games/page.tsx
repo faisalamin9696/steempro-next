@@ -218,6 +218,8 @@ export default function GamesLandingPage() {
               <Image
                 src={"/assets/games/gaming-cover.png"}
                 alt="Gaming background"
+                width={1200}
+                height={800}
                 className="object-cover h-full w-full grayscale group-hover:grayscale-0 transition-all duration-1000"
               />
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-[1px] group-hover:backdrop-blur-0 transition-all duration-500">

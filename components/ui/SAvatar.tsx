@@ -60,6 +60,14 @@ function SAvatar({
       src={src}
       alt={`${username}'s avatar`}
       radius="md"
+      // Intrinsic dimensions keep the layout from shifting while the avatar
+      // loads; the CSS size still comes from the style block above.
+      imgProps={{
+        width: imageSize,
+        height: imageSize,
+        loading: "lazy",
+        decoding: "async",
+      }}
       {...rest}
     />
   );

@@ -88,7 +88,7 @@ export const THIRD_PARTY_GAMES: Game[] = [
     stats: { rewards: "External" },
     developer: {
       name: "H4LAB",
-      website: "http://h4lab.com/",
+      website: "https://h4lab.com/",
     },
   },
 ];

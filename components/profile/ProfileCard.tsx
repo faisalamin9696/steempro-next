@@ -244,7 +244,16 @@ function ProfileCard({ account, headerClass, ...props }: Props) {
                 : profileData.witness_votes
               ).map((w) => (
                 <Link key={w} href={`/@${w}`}>
-                  <Avatar src={getResizedAvatar(w)} />
+                  <Avatar
+                    name={w}
+                    src={getResizedAvatar(w)}
+                    imgProps={{
+                      width: 48,
+                      height: 48,
+                      loading: "lazy",
+                      decoding: "async",
+                    }}
+                  />
                 </Link>
               ))}
             </AvatarGroup>

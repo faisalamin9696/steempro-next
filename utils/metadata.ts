@@ -29,6 +29,16 @@ export const clampDescription = (text: string, max = 158): string => {
 };
 
 /**
+ * Titles get " | SteemPro" appended by the root template, so a post title has
+ * to stay under ~50 to survive inside the ~60-character SERP window.
+ */
+export const clampTitle = (text: string, max = 50): string => {
+  const clean = (text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1).replace(/[\s,;:.!?–—-]+\S*$/, "").trimEnd()}…`;
+};
+
+/**
  * Static metadata for the `/tools/*` routes. Each of these routes is a static
  * segment, so it needs its own `layout.tsx` exporting metadata — otherwise the
  * root layout's metadata leaks down and every tool page ends up with the same
@@ -374,7 +384,9 @@ export const getMetadata = {
         // aspect ratio — the same "640x0" jsonld.ts already uses. 1200 wide
         // rather than 640 because this feeds summary_large_image cards.
         getThumbnail(result.json_images, "1200x0");
-    const pageTitle = isReply ? `RE: ${result?.root_title}` : result?.title;
+    const pageTitle = clampTitle(
+      isReply ? `RE: ${result?.root_title ?? ""}` : String(result?.title ?? ""),
+    ) || "Untitled post";
     const pageDescription = clampDescription(
       (extractBodySummary(result?.body, 250, isReply) || "Untitled post") +
         " by " +

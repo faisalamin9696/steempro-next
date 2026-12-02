@@ -194,7 +194,16 @@ function CommunityCard({ community, account, headerClass, ...props }: Props) {
             >
               {leaderShip.map((w) => (
                 <Link key={w.account} href={`/@${w.account}`}>
-                  <Avatar src={getResizedAvatar(w.account)} />
+                  <Avatar
+                    name={w.account}
+                    src={getResizedAvatar(w.account)}
+                    imgProps={{
+                      width: 48,
+                      height: 48,
+                      loading: "lazy",
+                      decoding: "async",
+                    }}
+                  />
                 </Link>
               ))}
             </AvatarGroup>

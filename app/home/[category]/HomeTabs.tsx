@@ -81,7 +81,11 @@ export function HomeTabs({
             {tab.icon}
             {!isMobile || selectedKey === tab.id ? (
               <span>{tab.title}</span>
-            ) : null}
+            ) : (
+              // On mobile only the active tab shows its label; the name still
+              // has to exist for screen readers and anchor-text checks.
+              <span className="sr-only">{tab.title}</span>
+            )}
           </div>
         )}
       >

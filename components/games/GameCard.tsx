@@ -45,6 +45,8 @@ export const OfficialGameCard = ({ game }: GameCardProps) => {
       <Image
         fetchPriority="high"
         removeWrapper
+        width={640}
+        height={400}
         alt={game.title}
         className="z-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700 brightness-50 group-hover:brightness-75"
         src={game.image}
@@ -138,6 +140,9 @@ export const ThirdPartyGameCard = ({ game }: GameCardProps) => {
               isIconOnly
               size="sm"
               variant="flat"
+              // Icon-only control: the name is what a screen reader (and the
+              // anchor-text check) needs.
+              aria-label={`${game.developer.name} website`}
               className="bg-black/40 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-full border border-white/10 backdrop-blur-md"
             >
               <Globe size={14} />
@@ -149,6 +154,8 @@ export const ThirdPartyGameCard = ({ game }: GameCardProps) => {
       <Image
         fetchPriority="high"
         removeWrapper
+        width={640}
+        height={500}
         alt={game.title}
         className="z-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700 brightness-50 group-hover:brightness-[0.65]"
         src={proxifyImageUrl(game.image, "640x0")!}

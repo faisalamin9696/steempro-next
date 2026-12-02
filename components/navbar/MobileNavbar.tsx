@@ -132,10 +132,19 @@ export function MobileNavbar() {
           const Icon = item.icon;
           const isActive = item.active;
           const isCreate = item.key === "create";
+          // These links carry an icon only — no visible text on small screens —
+          // so the accessible name has to be explicit.
+          const ariaLabel =
+            item.key === "create"
+              ? "Create post"
+              : item.key === "home" && showScrollUp
+                ? "Back to top"
+                : item.label || item.key;
 
           return isCreate ? (
             <Link
               key={item.key}
+              aria-label={ariaLabel}
               href={item.href}
               onClick={(e) => {
                 if (item.href === "") e.preventDefault();
@@ -213,6 +222,7 @@ export function MobileNavbar() {
             // </SPopover>
             <Link
               key={item.key}
+              aria-label={ariaLabel}
               href={item.href}
               onClick={(e) => {
                 if (item.href === "") e.preventDefault();

@@ -181,9 +181,9 @@ export default function MarketPage() {
         <div className="lg:col-span-4 flex flex-col gap-6">
           <Card className="card border border-divider bg-content1">
             <CardBody className="p-4 flex flex-col gap-3">
-              <h3 className="text-sm font-bold uppercase text-default-500 tracking-wider">
+              <h2 className="text-sm font-bold uppercase text-default-500 tracking-wider">
                 {tTrade("createOrder")}
-              </h3>
+              </h2>
               <Divider />
               <Tabs
                 aria-label="Trade Tabs"
@@ -220,9 +220,9 @@ export default function MarketPage() {
 
           <Card className="shadow-sm border border-divider bg-content1/50">
             <CardBody className="p-4 flex flex-col gap-3">
-              <h3 className="text-sm font-bold uppercase text-default-500 tracking-wider">
+              <h2 className="text-sm font-bold uppercase text-default-500 tracking-wider">
                 {tInfo("title")}
-              </h3>
+              </h2>
               <Divider />
               <ul className="text-xs space-y-3 opacity-80">
                 <li className="flex justify-between">
