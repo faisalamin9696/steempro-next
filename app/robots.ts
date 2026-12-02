@@ -1,13 +1,25 @@
 import type { MetadataRoute } from "next";
 
 /**
- * Crawl policy, in one sentence: search engines may index the site, AI
- * companies and marketing-data crawlers may not.
+ * Crawl policy: the crawlers that send search traffic may index the site,
+ * everything else is refused.
+ *
+ * The reasoning is cost, not secrecy. Every additional crawler is CPU, memory
+ * and bandwidth spent on a request that never becomes a visitor: model training
+ * corpora, answer-engine indexes, rank trackers. Those costs showed up as load
+ * on the origin, and the origin is the part of this stack that is hardest to
+ * scale. So the allow-list is exactly the search engines that bring humans.
+ *
+ * The trade-off, stated so nobody re-litigates it later: blocking the AI
+ * retrieval agents (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`,
+ * `Claude-User`, …) also keeps the site out of ChatGPT/Perplexity/Claude
+ * answers. That is a deliberate choice — Google rankings first, AI citations
+ * later — and reversing it means moving those agents into `SEARCH_ENGINES`'
+ * position, not just editing one line in `llms.txt`.
  *
  * robots.txt is advisory — a scraper in a datacentre can ignore it — so this is
- * not a security control. What it does do is keep the crawlers that *do* honour
- * it out of the queue: no training corpora, no SEO audits, no per-post copies
- * of the site sitting in someone else's dataset.
+ * not a security control. The Cloudflare rule is what actually enforces the
+ * policy at the edge; this file keeps the two telling the same story.
  */
 
 // Trailing slash is stripped: this value is concatenated into the Sitemap
@@ -24,9 +36,9 @@ const baseUrl = (
 const NOT_FOR_CRAWLERS = ["/api/", "/settings/", "/schedules/", "/submit", "/*?*"];
 
 /**
- * Invited crawlers. Google first because it is the one that sends visitors;
- * the rest are listed explicitly so that a future tightening of the wildcard
- * group cannot accidentally drop the site out of Bing, DuckDuckGo or Yandex.
+ * The only invited crawlers. These are the ones that turn into search traffic
+ * and therefore into visitors; the group is explicit so that tightening the
+ * wildcard group can never drop the site out of Bing, DuckDuckGo or Yandex.
  *
  * Social unfurlers (Twitterbot, facebookexternalhit, Slackbot, Discordbot,
  * LinkedInBot, TelegramBot, WhatsApp) are deliberately *not* listed: they fall
@@ -35,11 +47,18 @@ const NOT_FOR_CRAWLERS = ["/api/", "/settings/", "/schedules/", "/submit", "/*?*
 const SEARCH_ENGINES = ["Googlebot", "Bingbot", "DuckDuckBot", "YandexBot"];
 
 /**
- * Model training and dataset building. `Google-Extended` and
- * `Applebot-Extended` are the training opt-outs for Google and Apple — they do
- * not affect Search or Siri, only the model corpora.
+ * Everything that indexes or scrapes the site without sending search traffic.
+ *
+ * - model training and dataset building (`GPTBot`, `ClaudeBot`, `CCBot`, …);
+ *   `Google-Extended` and `Applebot-Extended` are the training opt-outs and do
+ *   not touch Search or Siri;
+ * - answer-engine retrieval (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`,
+ *   …) — blocked for cost, see the note at the top;
+ * - search engines that do not serve this audience (`Baiduspider`, `PetalBot`),
+ *   matching the edge rule so the two layers agree.
  */
-const AI_TRAINING = [
+const BLOCKED_AI_AND_SEARCH = [
+  // training / corpora
   "GPTBot",
   "ClaudeBot",
   "anthropic-ai",
@@ -71,25 +90,17 @@ const AI_TRAINING = [
   "PiplBot",
   "wpbot",
   "ISSCyberRiskCrawler",
-];
-
-/**
- * Retrieval and answer-engine crawlers, deliberately allowed.
- *
- * These are the agents that fetch a page so an assistant can answer with it —
- * ChatGPT's search index and on-demand fetch, Perplexity, Claude's user and
- * search fetches. Blocking them does not protect the corpus (that is what the
- * training list above is for); it only removes the site from AI answers, which
- * is the opposite of what `llms.txt` asks for. The standard path rules apply,
- * so `/api/`, the account pages and query-string permutations stay closed.
- */
-const AI_RETRIEVAL = [
+  // answer-engine retrieval
   "OAI-SearchBot",
   "ChatGPT-User",
   "PerplexityBot",
   "Perplexity-User",
   "Claude-User",
   "Claude-SearchBot",
+  "DuckAssistBot",
+  // search engines outside this audience (blocked at the edge too)
+  "Baiduspider",
+  "PetalBot",
 ];
 
 /** Rank trackers, backlink indexes, site-audit tools, ad-tech data brokers. */
@@ -133,13 +144,7 @@ export default function robots(): MetadataRoute.Robots {
         crawlDelay: 5,
       },
       {
-        userAgent: AI_RETRIEVAL,
-        allow: "/",
-        disallow: NOT_FOR_CRAWLERS,
-        crawlDelay: 5,
-      },
-      {
-        userAgent: AI_TRAINING,
+        userAgent: BLOCKED_AI_AND_SEARCH,
         disallow: "/",
       },
       {
