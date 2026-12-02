@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   experimental: {
     turbopackFileSystemCacheForDev: true,
   },
+  // The framework version is a free hint for scanners; nothing needs it.
+  poweredByHeader: false,
   // Shipping source maps to the browser exposes your full source to anyone
   // and inflates every JS payload — keep them out of production bundles.
   productionBrowserSourceMaps: false,
@@ -35,6 +37,42 @@ const nextConfig: NextConfig = {
         port: "",
       },
     ],
+  },
+
+  async headers() {
+    // No CSP yet: it needs an inventory of every third-party script, and a
+    // wrong policy silently breaks the app. These are the headers that cost
+    // nothing and close the loudest Lighthouse best-practices flags.
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No includeSubDomains: `database.steempro.com` and friends are
+          // managed separately, and this is hard to take back once set.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+          },
+        ],
+      },
+    ];
+  },
+
+  async redirects() {
+    return [
+      // `/community/hive-160125` is the intuitive URL people paste and link;
+      // the canonical form is the feed path. Answer with one 308 instead of a
+      // 404 that used to lose the link entirely.
+      {
+        source: "/community/hive-:tag",
+        destination: "/trending/hive-:tag",
+        permanent: true,
+      },
+    ];
   },
 
   async rewrites() {

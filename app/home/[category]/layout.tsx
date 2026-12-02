@@ -61,5 +61,11 @@ export async function generateMetadata({
   params: Promise<{ category: string }>;
 }): Promise<Metadata> {
   const { category } = await params;
-  return getMetadata.home(category);
+  const meta = getMetadata.home(category);
+
+  // The homepage title is the product statement and already carries the brand;
+  // the root template ("%s | SteemPro") would print it twice.
+  return category?.toLowerCase() === "trending"
+    ? { ...meta, title: { absolute: meta.title as string } }
+    : meta;
 }

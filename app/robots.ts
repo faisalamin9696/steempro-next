@@ -41,11 +41,7 @@ const SEARCH_ENGINES = ["Googlebot", "Bingbot", "DuckDuckBot", "YandexBot"];
  */
 const AI_TRAINING = [
   "GPTBot",
-  "OAI-SearchBot",
-  "ChatGPT-User",
   "ClaudeBot",
-  "Claude-User",
-  "Claude-SearchBot",
   "anthropic-ai",
   "Google-Extended",
   "Google-CloudVertexBot",
@@ -58,8 +54,6 @@ const AI_TRAINING = [
   "cohere-ai",
   "DeepSeekBot",
   "MistralAI-User",
-  "PerplexityBot",
-  "Perplexity-User",
   "YouBot",
   "AI2Bot",
   "Ai2Bot-Dolma",
@@ -77,6 +71,25 @@ const AI_TRAINING = [
   "PiplBot",
   "wpbot",
   "ISSCyberRiskCrawler",
+];
+
+/**
+ * Retrieval and answer-engine crawlers, deliberately allowed.
+ *
+ * These are the agents that fetch a page so an assistant can answer with it —
+ * ChatGPT's search index and on-demand fetch, Perplexity, Claude's user and
+ * search fetches. Blocking them does not protect the corpus (that is what the
+ * training list above is for); it only removes the site from AI answers, which
+ * is the opposite of what `llms.txt` asks for. The standard path rules apply,
+ * so `/api/`, the account pages and query-string permutations stay closed.
+ */
+const AI_RETRIEVAL = [
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "PerplexityBot",
+  "Perplexity-User",
+  "Claude-User",
+  "Claude-SearchBot",
 ];
 
 /** Rank trackers, backlink indexes, site-audit tools, ad-tech data brokers. */
@@ -115,6 +128,12 @@ export default function robots(): MetadataRoute.Robots {
         // unfurlers, feed readers, the odd niche search engine — still work;
         // it only enforces the paths above.
         userAgent: "*",
+        allow: "/",
+        disallow: NOT_FOR_CRAWLERS,
+        crawlDelay: 5,
+      },
+      {
+        userAgent: AI_RETRIEVAL,
         allow: "/",
         disallow: NOT_FOR_CRAWLERS,
         crawlDelay: 5,

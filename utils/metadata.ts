@@ -10,6 +10,24 @@ const DEFAULT_DESCRIPTION =
 
 const DEFAULT_IMAGE = `${BASE_URL}/opengraph-image.jpg`;
 
+/** Homepage copy: a product statement, not a tab name. */
+const HOME_TITLE = "SteemPro — Blogging & Social on the Steem Blockchain";
+const HOME_DESCRIPTION =
+  "Read, publish and earn on the Steem blockchain. Trending posts, communities, wallets and games in one app — your content, your keys.";
+
+/**
+ * Google truncates a description around 155–160 characters. Trimming here
+ * keeps the useful part inside the snippet instead of letting the crawler cut
+ * it mid-word, and it applies to every template at once.
+ */
+export const clampDescription = (text: string, max = 158): string => {
+  const clean = (text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const boundary = cut.replace(/[\s,;:.!?–—-]+\S*$/, "");
+  return `${(boundary.length > max * 0.6 ? boundary : cut).trimEnd()}…`;
+};
+
 /**
  * Static metadata for the `/tools/*` routes. Each of these routes is a static
  * segment, so it needs its own `layout.tsx` exporting metadata — otherwise the
@@ -58,10 +76,20 @@ export const getMetadata = {
   home: (category: string) => {
     category = category?.toLowerCase();
     if (!category) category = "trending";
+    const isHome = category === "trending";
     const capCat = category.charAt(0).toUpperCase() + category.slice(1);
-    const pageTitle = `${capCat} topics`;
-    const pageDescription = `Explore ${category} discussions on a user-owned social network. ${capCat} topics cover a wide range of interests and perspectives, providing valuable insights and lively conversations.`;
-    const url = category === "trending" ? BASE_URL : `${BASE_URL}/${category}`;
+    // The homepage is the one page that has to describe the product, not a
+    // tab. "Trending topics" competed for nothing; the deeper feeds keep the
+    // tab wording, where it is accurate.
+    const pageTitle = isHome
+      ? HOME_TITLE
+      : `${capCat} topics`;
+    const pageDescription = isHome
+      ? HOME_DESCRIPTION
+      : clampDescription(
+          `Explore ${category} discussions on a user-owned social network. ${capCat} topics cover a wide range of interests and perspectives, providing valuable insights and lively conversations.`,
+        );
+    const url = isHome ? BASE_URL : `${BASE_URL}/${category}`;
 
     return {
       title: pageTitle,
@@ -70,6 +98,8 @@ export const getMetadata = {
         canonical: url,
       },
       openGraph: {
+        type: "website",
+        siteName: "SteemPro",
         title: pageTitle,
         description: pageDescription,
         url: url,
@@ -100,7 +130,7 @@ export const getMetadata = {
     const pageTitle = !!name
       ? `${name} (@${username}) - ${capTab} on the Decentralized Web`
       : `@${username} - ${capTab} on the Decentralized Web`;
-    const pageDescription = about || DEFAULT_DESCRIPTION;
+    const pageDescription = clampDescription(about || DEFAULT_DESCRIPTION);
     const url = `https://www.steempro.com/@${username}`;
     const image = getResizedAvatar(username, "large");
 
@@ -149,7 +179,7 @@ export const getMetadata = {
     const pageTitle = !!name
       ? `${name} (@${username}) - ${capCat} on the Decentralized Web`
       : `@${username} - ${capCat} on the Decentralized Web`;
-    const pageDescription = about || DEFAULT_DESCRIPTION;
+    const pageDescription = clampDescription(about || DEFAULT_DESCRIPTION);
     const url = `https://www.steempro.com/@${username}`;
     const image = getResizedAvatar(username, "large");
 
@@ -264,8 +294,10 @@ export const getMetadata = {
     };
   },
   market: () => {
-    const pageTitle = `SteemPro Market – Buy, Sell, and Discover Digital Assets on the Steem Blockchain`;
-    const pageDescription = `Explore the SteemPro Market – a decentralized marketplace to trade digital assets, tokens, NFTs, and services on the Steem blockchain. Fast, secure, and user-driven.`;
+    const pageTitle = `Steem Market — Trade STEEM, SBD & NFTs`;
+    const pageDescription = clampDescription(
+      `Explore the SteemPro Market – a decentralized marketplace to trade digital assets, tokens, NFTs, and services on the Steem blockchain. Fast, secure, and user-driven.`,
+    );
     const url = "https://www.steempro.com/market";
 
     return {
@@ -343,10 +375,11 @@ export const getMetadata = {
         // rather than 640 because this feeds summary_large_image cards.
         getThumbnail(result.json_images, "1200x0");
     const pageTitle = isReply ? `RE: ${result?.root_title}` : result?.title;
-    const pageDescription =
+    const pageDescription = clampDescription(
       (extractBodySummary(result?.body, 250, isReply) || "Untitled post") +
-      " by " +
-      (result?.author || "unknown");
+        " by " +
+        (result?.author || "unknown"),
+    );
     const url = `https://www.steempro.com/@${author}/${permlink}`;
 
     const keywords = [
@@ -403,7 +436,7 @@ export const getMetadata = {
     const pageTitle = title
       ? `${title} - ${category} in the ${community} Community`
       : `${community} Community ${category} List`;
-    const pageDescription = about || DEFAULT_DESCRIPTION;
+    const pageDescription = clampDescription(about || DEFAULT_DESCRIPTION);
     // Public URL is `/{category}/hive-{tag}` (see next.config rewrites) — this
     // must match the URL users see, otherwise Google canonicalises every
     // community feed to the homepage.
@@ -455,7 +488,7 @@ export const getMetadata = {
     const pageTitle = title
       ? `${title} - ${category} in the ${community} Community`
       : `${community} Community ${category} List`;
-    const pageDescription = about || DEFAULT_DESCRIPTION;
+    const pageDescription = clampDescription(about || DEFAULT_DESCRIPTION);
 
     const keywords = [
       `${community} community discussions`,
@@ -503,10 +536,10 @@ export const getMetadata = {
     };
   },
   explorer: () => {
-    const pageTitle =
-      "Blockchain Explorer - Real-time Steem Data, Stats & Charts";
-    const pageDescription =
-      "Explore the Steem blockchain in real-time: live blocks and transactions, network activity charts, active authors, top witnesses, largest accounts, communities and complete chain statistics.";
+    const pageTitle = "Steem Blockchain Explorer — Live Data & Charts";
+    const pageDescription = clampDescription(
+      "Explore the Steem blockchain in real-time: live blocks and transactions, network activity charts, active authors, top witnesses, largest accounts, communities and complete chain statistics.",
+    );
     const url = `${BASE_URL}/explorer`;
 
     return {
@@ -979,7 +1012,9 @@ export const getMetadata = {
   },
   about: () => {
     const pageTitle = `About SteemPro - Empowering Your Steem Experience`;
-    const pageDescription = `Learn more about SteemPro, the leading platform dedicated to providing valuable insights, resources, and community engagement opportunities for Steem enthusiasts. Discover our mission, vision, and commitment to empowering your journey on the Steem blockchain.`;
+    const pageDescription = clampDescription(
+      `Learn more about SteemPro, the leading platform dedicated to providing valuable insights, resources, and community engagement opportunities for Steem enthusiasts. Discover our mission, vision, and commitment to empowering your journey on the Steem blockchain.`,
+    );
     const url = "https://www.steempro.com/about";
 
     return {

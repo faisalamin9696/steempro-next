@@ -41,12 +41,6 @@ const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://www.steempro.com/shorts</loc>
-    <lastmod>2026-11-18T00:00:00.000Z</lastmod>
-    <changefreq>always</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
     <loc>https://www.steempro.com/explorer</loc>
     <lastmod>2026-11-18T00:00:00.000Z</lastmod>
     <changefreq>daily</changefreq>

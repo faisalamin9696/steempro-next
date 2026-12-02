@@ -29,7 +29,6 @@ const LINKS: {
       { label: "Created", path: "/created" },
       { label: "Payout", path: "/payout" },
       { label: "Communities", path: "/communities" },
-      { label: "Search", path: "/search" },
     ],
   },
   {
