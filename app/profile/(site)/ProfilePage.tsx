@@ -22,7 +22,16 @@ import { Constants } from "@/constants";
 
 const ICON_SIZE = 20;
 
-function ProfilePage({ account }: { account: AccountExt }) {
+function ProfilePage({
+  account,
+  initialFeed,
+  initialApiPath,
+}: {
+  account: AccountExt;
+  /** First page of the requested feed, rendered on the server for crawlers. */
+  initialFeed?: Feed[];
+  initialApiPath?: string;
+}) {
   const t = useTranslations("Profile");
   const { username, tab } = useParams() as { username: string; tab: string };
   const initialTab = tab ?? "blog";
@@ -107,7 +116,13 @@ function ProfilePage({ account }: { account: AccountExt }) {
             color="primary"
           >
             {(tab) => (
-              <FeedList apiPath={tab.api} observer={session?.user?.name} />
+              <FeedList
+                apiPath={tab.api}
+                observer={session?.user?.name}
+                initialData={
+                  tab.api === initialApiPath ? initialFeed : undefined
+                }
+              />
             )}
           </STabs>
         ),
@@ -197,7 +212,11 @@ function ProfilePage({ account }: { account: AccountExt }) {
           tab?.children ? (
             tab.children
           ) : (
-            <FeedList apiPath={tab.api} observer={session?.user?.name} />
+            <FeedList
+              apiPath={tab.api}
+              observer={session?.user?.name}
+              initialData={tab.api === initialApiPath ? initialFeed : undefined}
+            />
           )
         }
       </STabs>
