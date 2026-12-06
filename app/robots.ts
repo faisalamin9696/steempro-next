@@ -152,6 +152,8 @@ export default function robots(): MetadataRoute.Robots {
         disallow: "/",
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    // Two files: the pages we control, and the fresh user content. Google
+    // reported "No referring sitemaps detected" for every post before this.
+    sitemap: [`${baseUrl}/sitemap.xml`, `${baseUrl}/sitemap-posts.xml`],
   };
 }
