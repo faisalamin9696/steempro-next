@@ -304,7 +304,28 @@ export function useSteemAuth() {
         );
       }
 
-      await autheticateUser(username, acc.proof);
+      try {
+        await autheticateUser(username, acc.proof);
+      } catch (error) {
+        // NextAuth's own code for "authorize returned null". On a switch that
+        // means the stored proof is stale or was signed for another key, not
+        // that the credentials were mistyped — say so, and drop it so the next
+        // attempt asks for a real sign-in instead of failing the same way.
+        if (error instanceof Error && error.message === "CredentialsSignin") {
+          const updated = accounts.map((a) =>
+            a.username === acc.username && a.type === acc.type
+              ? { ...a, proof: undefined }
+              : a,
+          );
+          setAccounts(updated);
+          persist(updated, current);
+          throw new Error(
+            "This account's sign-in has expired. Please log in again.",
+          );
+        }
+        throw error;
+      }
+
       setCurrent(acc);
       persist(accounts, acc);
       if (!silent)

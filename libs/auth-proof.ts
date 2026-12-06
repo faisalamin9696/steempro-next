@@ -25,12 +25,14 @@ const SECRET =
   "";
 
 /**
- * Long enough that an account can be switched without re-scanning the QR,
- * short enough that a proof captured from a log is not a permanent key. A
- * stolen proof is no more powerful than the 30-day session cookie the same
- * browser already holds.
+ * A proof is a replayable credential, so its lifetime should match the thing
+ * it buys: the 30-day session cookie. It was 24 hours, which broke account
+ * switching for anyone who had logged in the day before — the proof was still
+ * in localStorage, `authorize` refused it, and NextAuth surfaced that as
+ * "CredentialsSignin". A stolen proof is no more powerful than the session
+ * cookie sitting next to it in the same storage.
  */
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Tolerate a clock a little ahead of ours when the client mints nothing. */
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
