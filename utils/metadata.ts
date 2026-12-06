@@ -415,6 +415,24 @@ export const getMetadata = {
       alternates: {
         canonical: url,
       },
+      // A reply has its own URL on this site, and Steem carries millions of
+      // them — the 2017-era bot comments alone are a crawl queue of their own.
+      // Google was crawling them one by one and rejecting each as
+      // "Crawled - currently not indexed", which spends the crawl budget that
+      // real posts need. Keep the links followable, keep the page out of the
+      // index.
+      ...(isReply
+        ? {
+            robots: {
+              index: false,
+              follow: true,
+              // The root layout sets a Googlebot block; `robots` replaces it
+              // wholesale for this page, so state the Googlebot rule here too
+              // instead of relying on inheritance that no longer applies.
+              googleBot: { index: false, follow: true },
+            },
+          }
+        : {}),
       openGraph: {
         title: pageTitle,
         description: pageDescription,

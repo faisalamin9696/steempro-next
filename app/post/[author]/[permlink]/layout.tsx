@@ -29,7 +29,7 @@ export default layout;
 export async function generateMetadata({ params }: any): Promise<Metadata> {
   let { author, permlink } = await params;
 
-  const { title, description, thumbnail, keywords, alternates } =
+  const { title, description, thumbnail, keywords, alternates, robots } =
     await getMetadata.postAsync(author, permlink);
 
   const url = alternates?.canonical || `${BASE_URL}/@${author}/${permlink}`;
@@ -38,6 +38,10 @@ export async function generateMetadata({ params }: any): Promise<Metadata> {
     title,
     description,
     keywords: keywords.join(", "),
+    // Replies carry `noindex, follow` from postAsync; passing it through is
+    // what actually reaches the page, because this function rebuilds the
+    // metadata object field by field.
+    ...(robots ? { robots } : {}),
     alternates: {
       canonical: url,
     },
