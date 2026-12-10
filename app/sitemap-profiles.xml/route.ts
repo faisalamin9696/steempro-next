@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getMostFollowed, getNewestAccounts } from "@/utils/explorerStats";
+import { sdsApi } from "@/libs/sds";
+import { getMostFollowed } from "@/utils/explorerStats";
 import { isAccountName } from "@/utils/steemParams";
 import {
   sitemapBaseUrl,
@@ -13,22 +14,27 @@ import {
  *
  * Profiles are the other half of the content surface: a post page is worth
  * little if the author behind it is not indexed. Listing every account is not
- * an option (Steem has millions), so this lists the two sets that matter:
+ * an option (Steem has millions), and listing *new* accounts is not an option
+ * either — a profile created five minutes ago is empty, and a sitemap full of
+ * empty pages is a quality signal against us.
  *
- * - **newest accounts** — the people who just joined and have the most to gain
- *   from being found, with `created` as their lastmod;
- * - **most-followed accounts** — the profiles users search for by name.
+ * So the file is built from accounts that demonstrably have something to show:
  *
- * Same cost model as the posts sitemap: two SDS calls per hour, one rebuild at
- * a time, `s-maxage` at the edge, and a failed rebuild serves the previous
- * copy rather than an empty urlset.
+ * - **authors of the newest 500 posts** — every one of them posted recently,
+ *   with the newest post's timestamp as lastmod;
+ * - **most-followed accounts** — the profiles users look up by name.
  *
- * Authors who never appear in either set are still reachable: every post links
- * to its author, and profile pages now render their first page of posts.
+ * Muted authors are excluded. Same cost model as the posts sitemap: two SDS
+ * calls per hour, one rebuild at a time, `s-maxage` at the edge, and a failed
+ * rebuild serves the previous copy rather than an empty urlset.
+ *
+ * Accounts outside these sets are still reachable: every post links to its
+ * author, and profiles render their first page of posts.
  */
 
 export const dynamic = "force-dynamic";
 
+const RECENT_POSTS = 500;
 const PER_LIST = 500;
 const MAX_PROFILES = 1_000;
 const CACHE_TTL_MS = 60 * 60 * 1000;
@@ -37,8 +43,10 @@ let cache: { at: number; xml: string } | null = null;
 let building: Promise<string> | null = null;
 
 async function build(): Promise<string> {
-  const [newest, followed] = await Promise.all([
-    getNewestAccounts(PER_LIST).catch(() => []),
+  const [posts, followed] = await Promise.all([
+    sdsApi
+      .getFeedByApiPath("getActivePostsByCreated", "steem", RECENT_POSTS, 0)
+      .catch(() => [] as Feed[]),
     getMostFollowed(PER_LIST).catch(() => []),
   ]);
 
@@ -53,8 +61,23 @@ async function build(): Promise<string> {
     entries.push(urlEntry(`${sitemapBaseUrl}/@${account}`, lastmodSeconds));
   };
 
-  // Newest first: their profiles are the ones that did not exist yesterday.
-  for (const row of newest) add(row.name, Number(row.created ?? 0));
+  // Newest activity first: an author with a post from ten minutes ago is the
+  // profile most worth re-crawling today.
+  const authors = new Map<string, number>();
+  for (const post of posts ?? []) {
+    if (post.is_muted || post.is_author_muted) continue;
+    const account = String(post.author ?? "").toLowerCase();
+    if (!isAccountName(account)) continue;
+    const created = Number(post.created ?? 0);
+    authors.set(account, Math.max(authors.get(account) ?? 0, created));
+  }
+
+  for (const [account, created] of [...authors.entries()].sort(
+    (a, b) => b[1] - a[1],
+  )) {
+    add(account, created);
+  }
+
   for (const row of followed) add(row.name);
 
   return toUrlset(entries);
