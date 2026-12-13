@@ -32,8 +32,11 @@ const SDS_CACHE: { pattern: RegExp; revalidate: number }[] = [
   // Listings and search: new items appear, so keep the window short.
   { pattern: /\/feeds_api\//, revalidate: 60 },
   { pattern: /\/content_search_api\//, revalidate: 60 },
-  // Reference content: changes only on edit or administration.
-  { pattern: /\/posts_api\/getPost(WithReplies)?\//, revalidate: 600 },
+  // Reference content: changes only on edit or administration. A post is the
+  // exception: the author expects an edit to be visible, and ten minutes of
+  // stale content reads as a bug. One SDS read per post per minute is cheap
+  // next to the render it feeds.
+  { pattern: /\/posts_api\/getPost(WithReplies)?\//, revalidate: 60 },
   { pattern: /\/communities_api\//, revalidate: 600 },
   { pattern: /\/witnesses_api\//, revalidate: 600 },
   // Public account reads only — the path pins `observer` to `steem`, so the

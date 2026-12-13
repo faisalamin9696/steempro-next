@@ -5,17 +5,12 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import PostCard from "./post/PostCard";
 import useFeedLayout from "@/hooks/useFeedLayout";
 import InfiniteList from "./InfiniteList";
-
-// Global cache for feed data
-const feedCache = new Map<
-  string,
-  {
-    feed: Feed[];
-    offset: number;
-    hasMore: boolean;
-    seenIds: Set<string>;
-  }
->();
+import {
+  FEED_TTL_MS,
+  getFeedCache,
+  hasFeedCache,
+  setFeedCache,
+} from "@/libs/feedCache";
 
 export function FeedList({
   apiPath,
@@ -33,7 +28,7 @@ export function FeedList({
 }) {
   const { layout, className } = useFeedLayout();
   const cacheKey = `${apiPath}:${observer}`;
-  const cachedData = feedCache.get(cacheKey);
+  const cachedData = getFeedCache(cacheKey);
   const hasSeed = !!initialData && initialData.length > 0;
 
   const [feed, setFeed] = useState<Feed[]>(() =>
@@ -78,7 +73,7 @@ export function FeedList({
           LIMIT,
           currentOffset
         );
-        const cached = feedCache.get(cacheKey);
+        const cached = getFeedCache(cacheKey);
         const seenIds = isMore && cached ? cached.seenIds : new Set<string>();
 
         const uniqueItems = result.filter((item) => {
@@ -94,11 +89,12 @@ export function FeedList({
         const newOffset = currentOffset + result.length;
         const hasMoreData = result.length === LIMIT;
 
-        feedCache.set(cacheKey, {
+        setFeedCache(cacheKey, {
           feed: updatedFeed,
           offset: newOffset,
           hasMore: hasMoreData,
           seenIds,
+          at: Date.now(),
         });
 
         setFeed(updatedFeed);
@@ -118,24 +114,67 @@ export function FeedList({
     [apiPath, observer, loadingMore, cacheKey]
   );
 
+  /**
+   * Background refresh for a stale cache entry: page one replaces the items it
+   * already knows (title, payout, votes) and prepends anything new, so a post
+   * published since the last visit appears without a reload and without
+   * throwing away the pages the user loaded below it.
+   */
+  const refresh = useCallback(async () => {
+    if (isFetching.current) return;
+    isFetching.current = true;
+    try {
+      const result = await sdsApi.getFeedByApiPath(apiPath, observer, LIMIT, 0);
+      const fresh = new Map<number, Feed>();
+      for (const item of result) fresh.set(item.link_id, item);
+
+      const current = feedRef.current;
+      const currentIds = new Set(current.map((item) => item.link_id));
+      const added = result.filter((item) => !currentIds.has(item.link_id));
+      const merged = current.length
+        ? [...added, ...current.map((item) => fresh.get(item.link_id) ?? item)]
+        : result;
+
+      const cached = getFeedCache(cacheKey);
+      const seenIds = cached?.seenIds ?? new Set<string>();
+      for (const item of result) seenIds.add(item.link_id.toString());
+
+      setFeedCache(cacheKey, {
+        feed: merged,
+        offset: cached?.offset ?? result.length,
+        hasMore: cached?.hasMore ?? result.length === LIMIT,
+        seenIds,
+        at: Date.now(),
+      });
+
+      feedRef.current = merged;
+      setFeed(merged);
+    } catch (e) {
+      console.error("Failed to refresh feed", e);
+    } finally {
+      isFetching.current = false;
+    }
+  }, [apiPath, observer, cacheKey]);
+
   useEffect(() => {
     // The server-rendered list is already on screen — cache it once so tab
     // switches and back-navigation reuse it instead of refetching page one.
     if (seedCacheKeyRef.current === cacheKey && initialData) {
       seedCacheKeyRef.current = null;
-      if (!feedCache.has(cacheKey)) {
-        feedCache.set(cacheKey, {
+      if (!hasFeedCache(cacheKey)) {
+        setFeedCache(cacheKey, {
           feed: initialData,
           offset: initialData.length,
           hasMore: true,
           seenIds: new Set(initialData.map((item) => item.link_id.toString())),
+          at: Date.now(),
         });
       }
       setLoading(false);
       return;
     }
 
-    const cached = feedCache.get(cacheKey);
+    const cached = getFeedCache(cacheKey);
     if (!cached) {
       setFeed([]);
       setOffset(0);
@@ -147,8 +186,12 @@ export function FeedList({
       setOffset(cached.offset);
       setHasMore(cached.hasMore);
       setLoading(false);
+      // Reuse a fresh entry for a minute; refresh a stale one in the
+      // background so a new or edited post shows up without a reload.
+      feedRef.current = cached.feed;
+      if (Date.now() - cached.at > FEED_TTL_MS) void refresh();
     }
-  }, [cacheKey, loadFeed, initialData]);
+  }, [cacheKey, loadFeed, initialData, refresh]);
 
   return (
     <InfiniteList

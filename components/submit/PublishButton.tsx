@@ -27,6 +27,7 @@ import { useAccountsContext } from "../auth/AccountsContext";
 import GrantAuthorityModal from "../ui/GrantAuthorityModal";
 import { AsyncUtils } from "@/utils/async.utils";
 import { addSchedule } from "@/libs/supabase/schedule";
+import { bustFeedCache } from "@/libs/feedCache";
 import UnfinishedTagsModal from "./UnfinishedTagsModal";
 import { useTranslations } from "next-intl";
 
@@ -255,6 +256,10 @@ function PublishButton(props: Props) {
       const { postData, options } = await preparePostData(overrideTags);
       const { key, useKeychain } = await authenticateOperation("posting");
       await steemApi.publish(postData, options, key, useKeychain);
+
+      // The tab's feed cache may still hold the list from before this post
+      // existed; drop it so the next feed view fetches page one.
+      bustFeedCache();
 
       /* ---------- OPTIMISTIC UPDATES ---------- */
 
