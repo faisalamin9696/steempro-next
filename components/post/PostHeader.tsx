@@ -7,10 +7,10 @@ import SUsername from "../ui/SUsername";
 import PostOptionButton from "./PostOptionButton";
 import { Pin } from "lucide-react";
 import TranslateButton from "../TranslateButton";
-import { Image } from "@heroui/image";
 import { parsePostMeta } from "@/utils/user";
 import { getAppDetails } from "@/utils/app";
 import { useTranslations } from "next-intl";
+import AppIcon from "./AppIcon";
 
 interface Props {
   comment: Feed | Post;
@@ -51,6 +51,7 @@ function PostHeader({
   const {
     name: appName,
     icon: appIcon,
+    fallbackIcon: appIconFallback,
     website: appWebsite,
   } = getAppDetails(app);
 
@@ -89,14 +90,12 @@ function PostHeader({
             {appName && appIcon && (
               <div className=" opacity-80">
                 <Link href={appWebsite} target="_blank">
-                  <Image
-                    title={`Posted via ${appName}`}
+                  <AppIcon
+                    key={`${appName}:${appIcon}`}
+                    name={appName}
                     src={appIcon}
-                    alt={appName}
-                    width={14}
-                    height={14}
+                    fallbackSrc={appIconFallback}
                     className="min-w-[14px] rounded-full"
-                    removeWrapper
                   />
                 </Link>
               </div>
