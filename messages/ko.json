@@ -780,6 +780,19 @@
       "empty": "알림이 없습니다",
       "today": "오늘",
       "yesterday": "어제",
+      "all": "전체",
+      "unreadOnly": "읽지 않음",
+      "unreadLabel": "읽지 않음",
+      "viewAll": "전체 보기",
+      "loadMore": "더 불러오기",
+      "markedAllRead": "모든 알림을 읽음으로 표시했습니다",
+      "actions": {
+        "vote": "회원님의 게시물을 추천했습니다",
+        "reply": "회원님의 게시물에 답글을 남겼습니다",
+        "mention": "회원님을 언급했습니다",
+        "follow": "회원님을 팔로우했습니다",
+        "resteem": "회원님의 게시물을 리스팀했습니다"
+      },
       "typeLabels": {
         "vote": "투표",
         "reply": "답글",

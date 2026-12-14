@@ -34,6 +34,7 @@ import {
 import ManageAccountsButton from "../auth/ManageAccountsButton";
 import { useState } from "react";
 import SearchModal from "../search/SearchModal";
+import NotificationsModal from "../notifications/NotificationsModal";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { Divider } from "@heroui/divider";
@@ -43,16 +44,18 @@ export async function refreshData(username?: string | null) {
   if (!username) return;
   mutate(`account-${username}`);
   mutate(`unread-chat-${username}`);
-  mutate(`unread-notification-count-${username}`);
+  mutate(`account-unread-notifications-${username}`);
 }
 
 function SNavbar() {
   const t = useTranslations("Navbar");
   const authT = useTranslations("Auth");
+  const profileT = useTranslations("Profile");
 
   const { data: session, status } = useSession();
   const isAuth = status === "authenticated";
   const [isSearchModal, setIsSearchModal] = useState(false);
+  const [isNotificationsModal, setIsNotificationsModal] = useState(false);
   const pathname = usePathname();
 
   // Optimize selector to only pick what we need?
@@ -252,8 +255,8 @@ function SNavbar() {
                   radius="md"
                   isIconOnly
                   size="md"
-                  as={Link}
-                  href={`/@${session?.user?.name}/notifications`}
+                  aria-label={profileT("notifications.title")}
+                  onPress={() => setIsNotificationsModal(true)}
                 >
                   <Bell size={20} />
                 </Button>
@@ -398,6 +401,11 @@ function SNavbar() {
         isOpen={isSearchModal}
         onOpenChange={setIsSearchModal}
         onClose={() => setIsSearchModal(false)}
+      />
+
+      <NotificationsModal
+        isOpen={isNotificationsModal}
+        onOpenChange={setIsNotificationsModal}
       />
     </>
   );

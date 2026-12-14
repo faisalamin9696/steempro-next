@@ -71,7 +71,7 @@ function AppWrapper({
       dispatch(addLoginHandler(accountData));
       dispatch(
         addCommonDataHandler({
-          unread_notifications_count: unreadNotificationsCount,
+          unread_notifications_count: unreadNotificationsCount ?? 0,
         }),
       );
     }

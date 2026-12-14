@@ -780,6 +780,19 @@
       "empty": "No notifications found",
       "today": "Today",
       "yesterday": "Yesterday",
+      "all": "All",
+      "unreadOnly": "Unread",
+      "unreadLabel": "Unread",
+      "viewAll": "View all",
+      "loadMore": "Load more",
+      "markedAllRead": "All notifications marked as read",
+      "actions": {
+        "vote": "voted on your post",
+        "reply": "replied to your post",
+        "mention": "mentioned you",
+        "follow": "followed you",
+        "resteem": "resteemed your post"
+      },
       "typeLabels": {
         "vote": "Vote",
         "reply": "Reply",

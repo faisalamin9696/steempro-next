@@ -780,6 +780,19 @@
       "empty": "暂无通知",
       "today": "今天",
       "yesterday": "昨天",
+      "all": "全部",
+      "unreadOnly": "未读",
+      "unreadLabel": "未读",
+      "viewAll": "查看全部",
+      "loadMore": "加载更多",
+      "markedAllRead": "所有通知已标记为已读",
+      "actions": {
+        "vote": "赞了你的帖子",
+        "reply": "回复了你的帖子",
+        "mention": "提到了你",
+        "follow": "关注了你",
+        "resteem": "转发了你的帖子"
+      },
       "typeLabels": {
         "vote": "投票",
         "reply": "回复",

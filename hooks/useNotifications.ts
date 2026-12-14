@@ -7,6 +7,8 @@ import { useDispatch } from "react-redux";
 import { addCommonDataHandler } from "./redux/reducers/CommonReducer";
 import { AsyncUtils } from "@/utils/async.utils";
 import { useAccountsContext } from "@/components/auth/AccountsContext";
+import { mutate } from "swr";
+import { useTranslations } from "next-intl";
 
 export interface CustomNotification {
   id: number;
@@ -105,7 +107,7 @@ const parseNotifications = (
           timestamp,
           from: account,
           message: `followed you`,
-          url: `/@${account}/${permlink}`,
+          url: `/@${account}`,
           read: Boolean(is_read),
         };
         break;
@@ -120,6 +122,7 @@ const parseNotifications = (
 };
 
 export const useNotifications = (username: string | undefined) => {
+  const t = useTranslations("Profile");
   const [loading, setLoading] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -233,6 +236,12 @@ export const useNotifications = (username: string | undefined) => {
       await steemApi.markAsRead(username, key, useKeychain);
       await AsyncUtils.sleep(2);
       dispatch(addCommonDataHandler({ unread_notifications_count: 0 }));
+      // Keep the badge at zero without asking the indexer again immediately —
+      // the setLastRead custom_json can take longer than the broadcast to be
+      // indexed, and a stale fetch would resurrect the old number.
+      await mutate(`account-unread-notifications-${username}`, 0, {
+        revalidate: false,
+      });
       setNotifications((prev) => {
         const updated = prev.map((n) => ({ ...n, read: true }));
         notificationCache.forEach((entry, key) => {
@@ -248,7 +257,7 @@ export const useNotifications = (username: string | undefined) => {
         });
         return updated;
       });
-      toast.success("All notifications marked as read");
+      toast.success(t("notifications.markedAllRead"));
     }).finally(() => {
       setIsPending(false);
     });

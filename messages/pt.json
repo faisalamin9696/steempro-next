@@ -780,6 +780,19 @@
       "empty": "Nenhuma notificação encontrada",
       "today": "Hoje",
       "yesterday": "Ontem",
+      "all": "Todas",
+      "unreadOnly": "Não lidas",
+      "unreadLabel": "Não lida",
+      "viewAll": "Ver tudo",
+      "loadMore": "Carregar mais",
+      "markedAllRead": "Todas as notificações marcadas como lidas",
+      "actions": {
+        "vote": "votou na sua publicação",
+        "reply": "respondeu à sua publicação",
+        "mention": "mencionou você",
+        "follow": "seguiu você",
+        "resteem": "resteem da sua publicação"
+      },
       "typeLabels": {
         "vote": "Voto",
         "reply": "Resposta",

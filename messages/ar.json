@@ -780,6 +780,19 @@
       "empty": "لا توجد إشعارات",
       "today": "اليوم",
       "yesterday": "أمس",
+      "all": "الكل",
+      "unreadOnly": "غير المقروءة",
+      "unreadLabel": "غير مقروء",
+      "viewAll": "عرض الكل",
+      "loadMore": "تحميل المزيد",
+      "markedAllRead": "تم تحديد جميع الإشعارات كمقروءة",
+      "actions": {
+        "vote": "صوّت على منشورك",
+        "reply": "رد على منشورك",
+        "mention": "أشار إليك",
+        "follow": "تابعك",
+        "resteem": "أعاد نشر منشورك"
+      },
       "typeLabels": {
         "vote": "تصويت",
         "reply": "رد",
