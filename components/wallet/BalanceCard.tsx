@@ -274,7 +274,7 @@ export const BalanceCard = ({
                       SP
                     </span>
                     <span className="text-[10px] text-default-400 font-semibold uppercase tracking-wider">
-                      Voting Weight
+                      Effective voting power
                     </span>
                   </div>
                 </div>
@@ -285,6 +285,34 @@ export const BalanceCard = ({
                 <Zap size={12} fill="currentColor" />
                 <span>2.61% APR</span>
               </div>
+            </div>
+
+            {/* Plain-language summary: the SP numbers users actually ask about,
+                always visible, each with what it means. */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <SpStat
+                label="Your stake"
+                value={fmt(ownSP, 0)}
+                hint="Steem Power you own. It includes what you delegate to others."
+              />
+              <SpStat
+                label="Available"
+                value={fmt(availableSP, 3)}
+                hint="Can be delegated or powered down right now."
+                highlight
+              />
+              <SpStat
+                label="Delegated in"
+                value={`+${fmt(inSP, 0)}`}
+                tone="text-success"
+                hint="SP other accounts lend to you. It counts towards your votes."
+              />
+              <SpStat
+                label="Delegated out"
+                value={`-${fmt(outSP, 0)}`}
+                tone="text-danger"
+                hint="SP you lend to others. You keep it, but it does not vote for you."
+              />
             </div>
 
             {/* Stacked Proportions Bar */}
@@ -341,9 +369,14 @@ export const BalanceCard = ({
 
             {/* Everything below is reference detail, not the daily view: folded
                 into a disclosure so the card reads as "balance, actions". */}
-            <details className="group rounded-xl border border-default-200/50 bg-default-50/50 dark:bg-default-50/5">
-              <summary className="flex cursor-pointer select-none list-none items-center justify-between px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-default-500 [&::-webkit-details-marker]:hidden">
-                <span>SP breakdown</span>
+            {/* A bare <details> picks up a global `#f8f8f8` background from a
+                third-party stylesheet, which stays light in dark mode. The
+                panel is therefore a div; the details only carries the
+                disclosure behaviour. */}
+            <div className="rounded-xl border border-default-200/60 bg-default-100/60">
+              <details className="wallet-disclosure group">
+              <summary className="flex cursor-pointer select-none list-none items-center justify-between px-3.5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-default-500 [&::-webkit-details-marker]:hidden">
+                <span>How this adds up</span>
                 <ChevronDown
                   size={14}
                   className="transition-transform group-open:rotate-180"
@@ -361,7 +394,7 @@ export const BalanceCard = ({
                       className="text-muted group-hover:text-primary transition-colors"
                     />
                     <span className="text-[10px] uppercase font-bold text-default-500 tracking-wider">
-                      Own Staked
+                      Your stake
                     </span>
                   </div>
                   <span className="text-xs font-bold font-mono mt-0.5 text-foreground">
@@ -387,7 +420,7 @@ export const BalanceCard = ({
                       className="text-muted group-hover:text-success transition-colors"
                     />
                     <span className="text-[10px] uppercase font-bold text-default-500 tracking-wider">
-                      Delegated In
+                      Delegated in
                     </span>
                   </div>
                   <span className="text-xs font-bold font-mono mt-0.5 text-success">
@@ -413,7 +446,7 @@ export const BalanceCard = ({
                       className="text-muted group-hover:text-danger transition-colors"
                     />
                     <span className="text-[10px] uppercase font-bold text-default-500 tracking-wider">
-                      Delegated Out
+                      Delegated out
                     </span>
                   </div>
                   <span className="text-xs font-bold font-mono mt-0.5 text-danger">
@@ -437,7 +470,7 @@ export const BalanceCard = ({
                       className="text-secondary"
                     />
                     <span className="text-[10px] uppercase font-bold text-secondary tracking-wider">
-                      Voting Weight
+                      Effective SP
                     </span>
                   </div>
                   <span className="text-xs font-black font-mono mt-0.5 text-secondary">
@@ -447,28 +480,9 @@ export const BalanceCard = ({
               </Tooltip>
             </div>
 
-            {/* Additional Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Available SP Card */}
-              <Tooltip content="Your owned Steem Power that is currently liquid and uncommitted. You can delegate or power down this amount anytime.">
-                <div className="p-3.5 bg-default-100 dark:bg-default-50/10 rounded-xl border border-default-200/40 hover:border-secondary/40 transition-all cursor-help space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-default-500 uppercase tracking-wider">
-                      Available to Delegate
-                    </span>
-                    <Zap size={13} className="text-secondary" />
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg font-black font-mono text-foreground">
-                      {fmt(availableSP, 3)}
-                    </span>
-                    <span className="text-xs text-default-400 font-bold">
-                      SP
-                    </span>
-                  </div>
-                </div>
-              </Tooltip>
-
+            {/* Expiring delegations: the one metric not already in the strip
+                above, so the panel stays a single row. */}
+            <div className="grid grid-cols-1 gap-4">
               {/* Expiring / Power Down Status Card */}
               {expiringCount > 0 ? (
                 <Tooltip content="Staked delegations you cancelled that are currently returning to your account after the lockup cooldown period.">
@@ -501,7 +515,8 @@ export const BalanceCard = ({
               )}
               </div>
               </div>
-            </details>
+              </details>
+            </div>
 
             {/* Active Power Down visual tracker (within SP card for consolidation) */}
             {account.powerdown > 0 && (
@@ -573,6 +588,40 @@ export const BalanceCard = ({
 };
 
 // ─── Sub-components ────────────────────────────────────────────────────────
+
+function SpStat({
+  label,
+  value,
+  hint,
+  tone,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  tone?: string;
+  highlight?: boolean;
+}) {
+  return (
+    <Tooltip content={hint} className="max-w-[220px]">
+      <div
+        className={`flex flex-col gap-0.5 rounded-lg border p-2.5 text-center cursor-help transition-colors ${
+          highlight
+            ? "border-secondary/30 bg-secondary/5 hover:border-secondary/60"
+            : "border-default-200/50 bg-default-100/50 hover:border-default-300"
+        }`}
+      >
+        <span className="text-[9px] font-bold uppercase tracking-wider text-default-400">
+          {label}
+        </span>
+        <span className={`font-mono text-sm font-black ${tone ?? "text-foreground"}`}>
+          {value}
+          <span className="ml-0.5 text-[9px] font-bold text-default-400">SP</span>
+        </span>
+      </div>
+    </Tooltip>
+  );
+}
 
 function TokenPill({
   label,

@@ -66,3 +66,23 @@
   line-height: 1.8;
 }
 
+/*
+ * A third-party stylesheet shipped with the post renderer styles every
+ * <details> with a light #f8f8f8 background, 10px padding and a dotted
+ * outline — and it does so outside Tailwind's layers, so utilities like
+ * `bg-transparent` or `p-0` lose to it regardless of specificity. This
+ * unlayered class rule wins on selector specificity and keeps the wallet
+ * disclosure neutral in both themes.
+ */
+.wallet-disclosure {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  outline: none;
+}
+
+.wallet-disclosure > summary {
+  display: flex;
+  text-align: left;
+}
+
