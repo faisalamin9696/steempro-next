@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Zap } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import SModal from "../ui/SModal";
 import { Alert } from "@heroui/alert";
@@ -16,6 +17,7 @@ import { addLoginHandler } from "@/hooks/redux/reducers/LoginReducer";
 import { normalizeUsername } from "@/utils/editor";
 import { useSteemUtils } from "@/hooks/useSteemUtils";
 import { useAccountsContext } from "../auth/AccountsContext";
+import { validateAmount } from "@/utils/wallet";
 
 interface PowerUpModalProps {
   isOpen: boolean;
@@ -31,15 +33,18 @@ export const PowerUpModal = ({
   const { steemToVests } = useSteemUtils();
   const [amount, setAmount] = useState("");
   const { data: session } = useSession();
-  let [recipient, setRecipient] = useState(
+  const [recipient, setRecipient] = useState(
     initialRecipient ?? session?.user?.name ?? "",
   );
   const [isPending, setIsPending] = useState(false);
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const loginData = useAppSelector((state) => state.loginReducer.value);
   const [confirm, setConfirm] = useState(false);
-  const isMe = session?.user?.name === normalizeUsername(recipient);
   const availableBalance = loginData.balance_steem;
+  const amountError = amount
+    ? validateAmount(amount, availableBalance, "STEEM")
+    : null;
   const { authenticateOperation } = useAccountsContext();
 
   useEffect(() => {
@@ -49,15 +54,16 @@ export const PowerUpModal = ({
   }, [isOpen, initialRecipient, session?.user?.name]);
 
   const handlePowerUp = async () => {
-    recipient = normalizeUsername(recipient);
+    const target = normalizeUsername(recipient);
+    const value = Number(amount);
     setIsPending(true);
 
     await handleSteemError(async () => {
       const { key, useKeychain } = await authenticateOperation("active");
       await steemApi.powerUp(
         session?.user?.name!,
-        recipient,
-        Number(amount),
+        target,
+        value,
         key,
         useKeychain,
       );
@@ -65,20 +71,24 @@ export const PowerUpModal = ({
       dispatch(
         addLoginHandler({
           ...loginData,
-          balance_steem: loginData.balance_steem - Number(amount),
-          vests_own: isMe
-            ? loginData.vests_own + steemToVests(amount)
-            : loginData.vests_own,
+          balance_steem: loginData.balance_steem - value,
+          vests_own:
+            target === normalizeUsername(session?.user?.name ?? "")
+              ? loginData.vests_own + steemToVests(value)
+              : loginData.vests_own,
         }),
       );
 
       toast.success("Power Up Initiated", {
-        description: `Powering up ${amount} STEEM to @${recipient}`,
+        description: `Powering up ${amount} STEEM to @${target}`,
       });
       setAmount("");
       setRecipient(loginData.name);
       setConfirm(false);
       onOpenChange(false);
+      // Authoritative refresh: the optimistic vests guess is replaced by the
+      // account the chain reports.
+      router.refresh();
     }).finally(() => {
       setIsPending(false);
     });
@@ -132,6 +142,8 @@ export const PowerUpModal = ({
             labelPlacement="outside-top"
             onChange={(e) => setAmount(e.target.value)}
             isDisabled={isPending}
+            isInvalid={!!amountError}
+            errorMessage={amountError ?? undefined}
             min={0.001}
           />
 
@@ -160,7 +172,11 @@ export const PowerUpModal = ({
             variant="flat"
             isLoading={isPending}
             isDisabled={
-              !confirm || !recipient || !amount || parseFloat(amount) <= 0
+              !confirm ||
+              !recipient ||
+              !amount ||
+              parseFloat(amount) <= 0 ||
+              !!amountError
             }
           >
             Power Up

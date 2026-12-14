@@ -9,6 +9,7 @@ import SInput from "../ui/SInput";
 import { handleSteemError } from "@/utils/steemApiError";
 import { steemApi } from "@/libs/steem";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/hooks/redux/store";
 import { addLoginHandler } from "@/hooks/redux/reducers/LoginReducer";
 import { normalizeUsername } from "@/utils/editor";
@@ -29,6 +30,7 @@ export const WithdrawSavingsModal = ({
   initialCurrency = "STEEM",
 }: WithdrawSavingsModalProps) => {
   const { data: session } = useSession();
+  const router = useRouter();
   const lognData = useAppSelector((s) => s.loginReducer.value);
   const [recipient, setRecipient] = useState(session?.user?.name || "");
   const [amount, setAmount] = useState("");
@@ -84,6 +86,7 @@ export const WithdrawSavingsModal = ({
         description: `Withdrawing ${amount} ${currency} from savings to @${to}`,
       });
       onOpenChange(false);
+      router.refresh();
     }).finally(() => {
       setIsPending(false);
     });

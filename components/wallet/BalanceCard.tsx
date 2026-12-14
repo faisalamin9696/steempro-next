@@ -15,11 +15,13 @@ import {
   Info,
   Landmark,
   DollarSign,
+  ChevronDown,
 } from "lucide-react";
 import { SteemIcon } from "../icons/SteemIcon";
 import { useSteemUtils } from "@/hooks/useSteemUtils";
 import { useSession } from "next-auth/react";
 import { usePriceData } from "@/hooks/usePriceData";
+import { walletMath } from "@/utils/wallet";
 
 interface BalanceCardProps {
   account: AccountExt;
@@ -48,14 +50,10 @@ export const BalanceCard = ({
   const showUsd = !isLoading && !error && steemUsd > 0;
 
   const ownSP = vestsToSteem(account.vests_own);
-  const inSP = vestsToSteem(account.vests_in);
-  const outSP = vestsToSteem(account.vests_out);
-  const effectiveSP = ownSP - outSP + inSP;
-  const availableSP =
-    ownSP -
-    outSP -
-    vestsToSteem(account.powerdown) +
-    vestsToSteem(account.powerdown_done);
+  const { inSP, outSP, effectiveSP, availableSP } = walletMath(
+    account,
+    vestsToSteem,
+  );
 
   const steemUsdVal =
     (account.balance_steem + account.savings_steem + ownSP) * steemUsd;
@@ -341,8 +339,19 @@ export const BalanceCard = ({
               </div>
             )}
 
+            {/* Everything below is reference detail, not the daily view: folded
+                into a disclosure so the card reads as "balance, actions". */}
+            <details className="group rounded-xl border border-default-200/50 bg-default-50/50 dark:bg-default-50/5">
+              <summary className="flex cursor-pointer select-none list-none items-center justify-between px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-default-500 [&::-webkit-details-marker]:hidden">
+                <span>SP breakdown</span>
+                <ChevronDown
+                  size={14}
+                  className="transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <div className="space-y-4 p-3.5 pt-0">
             {/* Visual Equation Breakdown */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-3.5 bg-default-50/50 dark:bg-default-50/5 rounded-xl border border-default-200/50">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               {/* Own SP */}
               <Tooltip content="Steem Power you purchased or earned from rewards. It belongs fully to you.">
                 <div className="flex-1 flex flex-row sm:flex-col items-center justify-between sm:justify-center p-2.5 bg-content1 border border-default-200 rounded-lg shadow-sm hover:border-primary/50 transition-all group cursor-help">
@@ -451,7 +460,7 @@ export const BalanceCard = ({
                   </div>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-lg font-black font-mono text-foreground">
-                      {fmt(availableSP, 0)}
+                      {fmt(availableSP, 3)}
                     </span>
                     <span className="text-xs text-default-400 font-bold">
                       SP
@@ -490,7 +499,9 @@ export const BalanceCard = ({
                   </p>
                 </div>
               )}
-            </div>
+              </div>
+              </div>
+            </details>
 
             {/* Active Power Down visual tracker (within SP card for consolidation) */}
             {account.powerdown > 0 && (

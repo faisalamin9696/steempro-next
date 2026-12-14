@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowDownLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import SModal from "../ui/SModal";
 import { Checkbox } from "@heroui/checkbox";
@@ -16,6 +17,7 @@ import dayjs from "@/libs/dayjs";
 import { addLoginHandler } from "@/hooks/redux/reducers/LoginReducer";
 import { useSteemUtils } from "@/hooks/useSteemUtils";
 import { useAccountsContext } from "../auth/AccountsContext";
+import { validateAmount } from "@/utils/wallet";
 import { Plus, Trash2 } from "lucide-react";
 import useSWR from "swr";
 import SInput from "../ui/SInput";
@@ -34,13 +36,15 @@ export const PowerDownModal = ({
   const { vests_own, vests_out, powerdown, powerdown_done } = loginData;
   const [amount, setAmount] = useState("");
   const { vestsToSteem, steemToVests } = useSteemUtils();
-  const availableSp = vestsToSteem(
-    vests_own - vests_out - powerdown + powerdown_done,
-  );
+  // The part already withdrawn (`powerdown_done`) has left the account, so it
+  // must not be added back to what can still be powered down.
+  const availableSp = vestsToSteem(vests_own - vests_out - powerdown);
+  const amountError = amount ? validateAmount(amount, availableSp, "SP") : null;
   const [confirm, setConfirm] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const { data: session } = useSession();
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { authenticateOperation } = useAccountsContext();
 
   /** Routes State */
@@ -118,7 +122,8 @@ export const PowerDownModal = ({
           ...loginData,
           powerdown: steemToVests(amount),
           next_powerdown: dayjs().add(7, "days").unix(),
-          powerdown_rate: steemToVests(amount) / 4,
+          // The chain splits a power down over 13 weekly payments, not 4.
+          powerdown_rate: steemToVests(amount) / 13,
           powerdown_done: 0,
         }),
       );
@@ -128,6 +133,9 @@ export const PowerDownModal = ({
       });
       onOpenChange(false);
       setConfirm(false);
+      // Authoritative refresh: replace the optimistic power-down numbers with
+      // the account the chain reports.
+      router.refresh();
     }).finally(() => {
       setIsPending(false);
     });
@@ -172,6 +180,8 @@ export const PowerDownModal = ({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             isDisabled={isPending}
+            isInvalid={!!amountError}
+            errorMessage={amountError ?? undefined}
             min={0.001}
           />
 
@@ -246,7 +256,9 @@ export const PowerDownModal = ({
             className="w-full"
             color="warning"
             variant="flat"
-            isDisabled={!confirm || !amount || parseFloat(amount) <= 0}
+            isDisabled={
+              !confirm || !amount || parseFloat(amount) <= 0 || !!amountError
+            }
             isLoading={isPending}
           >
             Start Power Down

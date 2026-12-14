@@ -7,6 +7,7 @@ import { Alert } from "@heroui/alert";
 import { Button } from "@heroui/button";
 import { DollarSign } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAccountsContext } from "../auth/AccountsContext";
@@ -27,6 +28,7 @@ export const PendingRewards = ({ account }: PendingRewardsProps) => {
   const { data: session } = useSession();
   const [isPending, setIsPending] = useState(false);
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { authenticateOperation } = useAccountsContext();
   const isMe = session?.user?.name === account.name;
 
@@ -58,6 +60,9 @@ export const PendingRewards = ({ account }: PendingRewardsProps) => {
       toast.success("Rewards Claimed", {
         description: "Your pending rewards have been claimed",
       });
+      // Authoritative refresh: the claim is on chain now, so re-read it
+      // instead of trusting the optimistic zeros.
+      router.refresh();
     }).finally(() => {
       setIsPending(false);
     });

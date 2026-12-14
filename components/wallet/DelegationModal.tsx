@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Users } from "lucide-react";
+import { useRouter } from "next/navigation";
 import SModal from "../ui/SModal";
 import { Checkbox } from "@heroui/checkbox";
 import { Alert } from "@heroui/alert";
@@ -15,6 +16,7 @@ import { addLoginHandler } from "@/hooks/redux/reducers/LoginReducer";
 import { normalizeUsername } from "@/utils/editor";
 import { useSteemUtils } from "@/hooks/useSteemUtils";
 import { useAccountsContext } from "../auth/AccountsContext";
+import { validateAmount } from "@/utils/wallet";
 
 interface DelegationModalProps {
   isOpen: boolean;
@@ -30,7 +32,8 @@ export const DelegationModal = ({
 }: DelegationModalProps) => {
   const { vestsToSteem, steemToVests } = useSteemUtils();
   const lognData = useAppSelector((s) => s.loginReducer.value);
-  let [delegatee, setDelegatee] = useState(initialData?.delegatee || "");
+  const router = useRouter();
+  const [delegatee, setDelegatee] = useState(initialData?.delegatee || "");
   const [amount, setAmount] = useState(initialData?.amount || "");
   const [existingDelegation, setExistingDelegation] =
     useState<Delegation | null>(null);
@@ -69,15 +72,18 @@ export const DelegationModal = ({
     : 0;
 
   const availableSp = vestsToSteem(
-    lognData.vests_own -
-      lognData.vests_out -
-      lognData.powerdown +
-      lognData.powerdown_done +
-      existingAmount,
+    lognData.vests_own - lognData.vests_out - lognData.powerdown,
   );
+  // A delegation can be replaced, so SP already delegated to this account
+  // counts towards what can be assigned again.
+  const maxDelegatable = availableSp + existingAmount;
+  const amountError =
+    amount && !(existingDelegation && Number(amount) === 0)
+      ? validateAmount(amount, maxDelegatable, "SP")
+      : null;
 
   const handleDelegate = async () => {
-    delegatee = normalizeUsername(delegatee);
+    const target = normalizeUsername(delegatee);
     const isRemoved = Number(amount) === 0;
     setIsPending(true);
 
@@ -85,7 +91,7 @@ export const DelegationModal = ({
       const { key, useKeychain } = await authenticateOperation("active");
       await steemApi.delegate(
         session?.user?.name!,
-        delegatee,
+        target,
         steemToVests(amount),
         key,
         useKeychain,
@@ -112,6 +118,9 @@ export const DelegationModal = ({
       setDelegatee("");
       setConfirm(false);
       onOpenChange(false);
+      // Authoritative refresh: the next SDS read replaces the optimistic
+      // `vests_out` guess with the chain's numbers.
+      router.refresh();
     }).finally(() => {
       setIsPending(false);
     });
@@ -191,6 +200,8 @@ export const DelegationModal = ({
             label="Amount (STEEM)"
             labelPlacement="outside-top"
             isDisabled={isPending}
+            isInvalid={!!amountError}
+            errorMessage={amountError ?? undefined}
             min={0}
             step={0.001}
             description={
@@ -283,7 +294,7 @@ export const DelegationModal = ({
           </Checkbox>
           <Button
             onPress={handleDelegate}
-            isDisabled={!confirm || !delegatee || !amount}
+            isDisabled={!confirm || !delegatee || !amount || !!amountError}
             isLoading={isPending}
           >
             {parseFloat(amount) === 0

@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from "react";
-import { ArrowUpRight, Repeat } from "lucide-react";
+import { ArrowUpRight, BookmarkPlus, Repeat, X } from "lucide-react";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import SModal from "../ui/SModal";
 import { Select, SelectItem } from "@heroui/select";
 import { Input, Textarea } from "@heroui/input";
@@ -23,6 +24,23 @@ import {
 import { addLoginHandler } from "@/hooks/redux/reducers/LoginReducer";
 import { normalizeUsername } from "@/utils/editor";
 import { useAccountsContext } from "../auth/AccountsContext";
+import { validateAccountName, validateMemoField } from "@/utils/chainValidation";
+import {
+  applyConvert,
+  applyTransfer,
+  formatAmount,
+  parseAmount,
+  roundAmount,
+  validateAmount,
+  validateMemoLength,
+  type WalletCurrency,
+} from "@/utils/wallet";
+import {
+  readSavedRecipients,
+  removeRecipient,
+  saveRecipient,
+  type SavedRecipient,
+} from "@/utils/addressBook";
 
 interface TransferModalProps {
   isOpen: boolean;
@@ -31,7 +49,17 @@ interface TransferModalProps {
   initialCurrency: Currencies;
 }
 
-type Currencies = "STEEM" | "SBD";
+type Currencies = WalletCurrency;
+
+const EMPTY_VALIDATION = {
+  transferChecks: {
+    isVerifiedAccount: false,
+    isSuspiciousAccount: false,
+    exchangeValidation: false,
+  },
+  similarityPercentage: 0,
+  similarAccountName: null as string | null,
+};
 
 export const TransferModal = ({
   isOpen,
@@ -40,12 +68,13 @@ export const TransferModal = ({
   initialCurrency,
 }: TransferModalProps) => {
   const { data: session } = useSession();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const lognData = useAppSelector((s) => s.loginReducer.value);
-  let [recipient, setRecipient] = useState(initialRecipient || "");
-  let [savingRecipient, setSavingRecipient] = useState(
-    initialRecipient ?? session?.user?.name ?? "",
-  );
+  const owner = session?.user?.name ?? "";
 
+  const [recipient, setRecipient] = useState("");
+  const [savingRecipient, setSavingRecipient] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currencies>(initialCurrency);
   const [memo, setMemo] = useState("");
@@ -55,153 +84,196 @@ export const TransferModal = ({
   const [warnCheck, setWarnCheck] = useState(false);
   const [confirmSaving, setConfirmSaving] = useState(false);
   const [confirmConvert, setConfirmConvert] = useState(false);
+  const [validationResult, setValidationResult] = useState(EMPTY_VALIDATION);
+  const [saved, setSaved] = useState<SavedRecipient[]>([]);
   const { authenticateOperation } = useAccountsContext();
-  const isMe = session?.user?.name === normalizeUsername(savingRecipient);
+  const fuse = useMemo(() => createFuseInstance(), []);
 
+  // One reset for every open, so a failed attempt never leaves the next one
+  // pre-filled with the previous amount or memo.
   useEffect(() => {
-    if (isOpen && initialRecipient) {
-      setRecipient(initialRecipient);
-    } else if (!isOpen) {
-      setRecipient("");
+    if (!isOpen) return;
+    setRecipient(normalizeUsername(initialRecipient ?? ""));
+    setSavingRecipient(normalizeUsername(initialRecipient ?? owner));
+    setCurrency(initialCurrency);
+    setAmount("");
+    setMemo("");
+    setConvertAmount("");
+    setConfirmTransfer(false);
+    setConfirmSaving(false);
+    setConfirmConvert(false);
+    setWarnCheck(false);
+    setValidationResult(EMPTY_VALIDATION);
+    setSaved(owner ? readSavedRecipients(owner) : []);
+  }, [isOpen, initialRecipient, initialCurrency, owner]);
+
+  const availableBalance = Number(
+    currency === "STEEM" ? lognData?.balance_steem : lognData?.balance_sbd,
+  );
+  const sbdBalance = Number(lognData?.balance_sbd ?? 0);
+
+  const recipientError = recipient
+    ? validateAccountName(normalizeUsername(recipient))
+    : null;
+  const savingsRecipientError = savingRecipient
+    ? validateAccountName(normalizeUsername(savingRecipient))
+    : null;
+  const amountError = amount
+    ? validateAmount(amount, availableBalance, currency)
+    : null;
+  const convertError = convertAmount
+    ? validateAmount(convertAmount, sbdBalance, "SBD")
+    : null;
+
+  // `validateMemoField` inspects long tokens with PrivateKey.from, which throws
+  // on garbage — a crash while typing is not an acceptable failure mode.
+  const memoWarning = useMemo(() => {
+    if (!memo) return null;
+    try {
+      return validateMemoField(memo, owner, undefined);
+    } catch {
+      return null;
     }
-  }, [isOpen, initialRecipient]);
+  }, [memo, owner]);
+  const memoError = validateMemoLength(memo) ?? memoWarning;
 
-  useEffect(() => {
-    if (isOpen) {
-      setCurrency(initialCurrency);
-    }
-  }, [isOpen, initialCurrency]);
-
-  // State for exchange validation
-  const [validationResult, setValidationResult] = useState({
-    transferChecks: {
-      isVerifiedAccount: false,
-      isSuspiciousAccount: false,
-      exchangeValidation: false,
-    },
-    similarityPercentage: 0,
-    similarAccountName: null as string | null,
-  });
-
-  const dispatch = useAppDispatch();
-  const availableBalance =
-    currency === "STEEM" ? lognData.balance_steem : lognData.balance_sbd;
-
-  // Fuse instance for fuzzy search
-  const fuse = useMemo(createFuseInstance, []);
-
-  // Handle recipient change with validation
   const handleRecipientChange = (value: string) => {
     setRecipient(value);
-    if (value.trim()) {
-      const result = checkExchangeStatus(value, fuse);
-      setValidationResult(result);
-    } else {
-      setValidationResult({
-        transferChecks: {
-          isVerifiedAccount: false,
-          isSuspiciousAccount: false,
-          exchangeValidation: false,
-        },
-        similarityPercentage: 0,
-        similarAccountName: null,
-      });
-    }
-  };
-
-  // Transfer handler
-  const handleTransfer = async (toSavings = false) => {
-    recipient = normalizeUsername(recipient);
-    savingRecipient = normalizeUsername(savingRecipient);
-
-    setIsPending(true);
-
-    await handleSteemError(async () => {
-      const { key, useKeychain } = await authenticateOperation("active");
-      await steemApi.transfer(
-        session?.user?.name!,
-        toSavings ? savingRecipient : recipient,
-        `${parseFloat(amount).toFixed(3)} ${currency}`,
-        memo,
-        toSavings,
-        key,
-        useKeychain,
-      );
-
-      // Update account state
-      const updatedAccount = {
-        ...lognData,
-        savings_sbd: toSavings
-          ? isMe
-            ? lognData.savings_sbd + Number(amount)
-            : lognData.savings_sbd
-          : lognData.savings_sbd,
-        balance_steem:
-          currency === "STEEM"
-            ? lognData.balance_steem - Number(amount)
-            : lognData.balance_steem,
-        balance_sbd:
-          currency === "SBD"
-            ? lognData.balance_sbd - Number(amount)
-            : lognData.balance_sbd,
-      };
-
-      dispatch(addLoginHandler(updatedAccount));
-
-      // Show success toast
-      toast.success(toSavings ? "Transfer to Savings" : "Transfer Initiated", {
-        description: toSavings
-          ? `Moving ${amount} ${currency} to savings`
-          : `Sending ${amount} ${currency} to @${recipient}`,
-      });
-      setConfirmTransfer(false);
-      setConfirmSaving(false);
-    }).finally(() => {
-      setIsPending(false);
-    });
-
-    onOpenChange(false);
-  };
-
-  // Convert handler
-  const handleConvert = async () => {
-    setIsPending(true);
-    await handleSteemError(async () => {
-      const { key, useKeychain } = await authenticateOperation("active");
-      await steemApi.convertSBDToSteem(
-        session?.user?.name!,
-        `${parseFloat(convertAmount).toFixed(3)} SBD`,
-        key,
-        useKeychain,
-      );
-
-      dispatch(
-        addLoginHandler({
-          ...lognData,
-          balance_sbd: lognData.balance_sbd - Number(convertAmount),
-        }),
-      );
-
-      toast.success("Conversion Initiated", {
-        description: `Converting ${convertAmount} SBD to STEEM`,
-      });
-      setConfirmConvert(false);
-    }).finally(() => {
-      setIsPending(false);
-    });
-
-    onOpenChange(false);
-  };
-
-  // Determine if warnings should be shown
-  const shouldShowWarnings = useMemo(() => {
-    return Object.values(validationResult.transferChecks).some(
-      (check) => check,
+    setConfirmTransfer(false);
+    if (warningType) setWarnCheck(false);
+    setValidationResult(
+      value.trim() ? checkExchangeStatus(value, fuse) : EMPTY_VALIDATION,
     );
-  }, [validationResult.transferChecks]);
+  };
 
-  // Get warning type
   const warningType = getWarningType(validationResult.transferChecks);
+
+  const transferBlocked =
+    !recipient ||
+    !!recipientError ||
+    !amount ||
+    !!amountError ||
+    !!memoError ||
+    !confirmTransfer ||
+    (!!warningType && !warnCheck) ||
+    (warningType === "verified" && !memo);
+
+  const savingsBlocked =
+    !savingRecipient ||
+    !!savingsRecipientError ||
+    !amount ||
+    !!amountError ||
+    !confirmSaving;
+
+  const convertBlocked = !convertAmount || !!convertError || !confirmConvert;
+
+  const handleSaveRecipient = () => {
+    const name = normalizeUsername(recipient);
+    if (!owner || !name || recipientError) return;
+    setSaved(saveRecipient(owner, name, memo));
+    setConfirmTransfer(false);
+    toast.success(`Saved @${name}`, {
+      description: memo
+        ? "Account and memo are ready for the next transfer."
+        : "Account is ready for the next transfer.",
+    });
+  };
+
+  const applySaved = (entry: SavedRecipient) => {
+    setRecipient(entry.account);
+    if (entry.memo) setMemo(entry.memo);
+    setConfirmTransfer(false);
+    setValidationResult(checkExchangeStatus(entry.account, fuse));
+  };
+
+  const handleTransfer = async (toSavings = false) => {
+    const target = normalizeUsername(
+      toSavings ? savingRecipient : recipient,
+    );
+    const value = roundAmount(parseAmount(amount) ?? 0);
+    if (!target || value <= 0) return;
+
+    setIsPending(true);
+    let done = false;
+    try {
+      await handleSteemError(async () => {
+        const { key, useKeychain } = await authenticateOperation("active");
+        await steemApi.transfer(
+          owner,
+          target,
+          `${value.toFixed(3)} ${currency}`,
+          memo,
+          toSavings,
+          key,
+          useKeychain,
+        );
+
+        // Optimistic: liquid balance drops now, and savings only grow when the
+        // destination is this account. router.refresh() replaces this with the
+        // SDS numbers a moment later.
+        dispatch(
+          addLoginHandler(
+            applyTransfer(lognData, {
+              amount: value,
+              currency,
+              toSavings,
+              targetIsSelf: toSavings && target === normalizeUsername(owner),
+            }),
+          ),
+        );
+
+        toast.success(toSavings ? "Transfer to Savings" : "Transfer Initiated", {
+          description: toSavings
+            ? `Moving ${value.toFixed(3)} ${currency} to savings`
+            : `Sending ${value.toFixed(3)} ${currency} to @${target}`,
+        });
+        done = true;
+      });
+    } catch {
+      // handleSteemError already surfaced the reason; keep the form open.
+      return;
+    } finally {
+      setIsPending(false);
+    }
+
+    if (!done) return;
+    onOpenChange(false);
+    router.refresh();
+  };
+
+  const handleConvert = async () => {
+    const value = roundAmount(parseAmount(convertAmount) ?? 0);
+    if (value <= 0) return;
+
+    setIsPending(true);
+    let done = false;
+    try {
+      await handleSteemError(async () => {
+        const { key, useKeychain } = await authenticateOperation("active");
+        await steemApi.convertSBDToSteem(
+          owner,
+          `${value.toFixed(3)} SBD`,
+          key,
+          useKeychain,
+        );
+
+        dispatch(addLoginHandler(applyConvert(lognData, value)));
+
+        toast.success("Conversion Initiated", {
+          description: `Converting ${value.toFixed(3)} SBD to STEEM`,
+        });
+        done = true;
+      });
+    } catch {
+      return;
+    } finally {
+      setIsPending(false);
+    }
+
+    if (!done) return;
+    onOpenChange(false);
+    router.refresh();
+  };
 
   return (
     <SModal
@@ -217,7 +289,6 @@ export const TransferModal = ({
     >
       {() => (
         <div className="flex flex-col gap-4">
-          {/* Available Balance Card */}
           <Card
             fullWidth
             isPressable
@@ -231,11 +302,10 @@ export const TransferModal = ({
           >
             <p className="text-sm text-muted mb-1">Available Balance</p>
             <p className="text-2xl font-bold">
-              {availableBalance.toLocaleString()}
+              {formatAmount(availableBalance)} {currency}
             </p>
           </Card>
 
-          {/* Tabs */}
           <Tabs
             isDisabled={isPending}
             defaultSelectedKey="transfer"
@@ -244,45 +314,102 @@ export const TransferModal = ({
             onSelectionChange={(key) => {
               if (key === "convert") setCurrency("SBD");
             }}
-            classNames={{
-              panel: "p-0",
-            }}
+            classNames={{ panel: "p-0" }}
           >
-            {/* Transfer Tab */}
             <Tab key="transfer" title="Transfer">
               <div className="flex flex-col gap-4">
                 <Input
                   id="from"
-                  value={`${session?.user?.name}`}
+                  value={owner}
                   isDisabled
                   label="From"
                   labelPlacement="outside-top"
                   autoCapitalize="off"
                 />
 
-                <SInput
-                  id="recipient"
-                  placeholder="Username"
-                  value={recipient}
-                  onValueChange={handleRecipientChange}
-                  label="To"
-                  labelPlacement="outside-top"
-                  isRequired
-                  autoCapitalize="off"
-                  isDisabled={isPending}
-                />
+                <div className="flex items-end gap-2">
+                  <div className="flex-1 min-w-0">
+                    <SInput
+                      id="recipient"
+                      placeholder="Username"
+                      value={recipient}
+                      onValueChange={handleRecipientChange}
+                      label="To"
+                      labelPlacement="outside-top"
+                      isRequired
+                      autoCapitalize="off"
+                      isDisabled={isPending}
+                      isInvalid={!!recipientError}
+                      errorMessage={recipientError ?? undefined}
+                    />
+                  </div>
+                  <Button
+                    isIconOnly
+                    variant="flat"
+                    aria-label="Save recipient and memo"
+                    title="Save recipient and memo"
+                    className="shrink-0 mb-0.5"
+                    isDisabled={
+                      isPending || !recipient || !!recipientError || !!memoError
+                    }
+                    onPress={handleSaveRecipient}
+                  >
+                    <BookmarkPlus size={16} />
+                  </Button>
+                </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                {saved.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-default-400">
+                      Saved recipients
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {saved.map((entry) => (
+                        <span
+                          key={entry.account}
+                          className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-default-200 bg-default-50 dark:bg-default-50/10 pl-2 pr-0.5"
+                        >
+                          <button
+                            type="button"
+                            className="truncate text-[11px] font-semibold hover:text-primary"
+                            title={entry.memo || `@${entry.account}`}
+                            onClick={() => applySaved(entry)}
+                          >
+                            @{entry.account}
+                          </button>
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="light"
+                            className="h-6 min-w-6 w-6"
+                            aria-label={`Remove @${entry.account} from saved recipients`}
+                            onPress={() =>
+                              setSaved(removeRecipient(owner, entry.account))
+                            }
+                          >
+                            <X size={12} />
+                          </Button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
                   <Input
                     id="amount"
                     type="number"
                     step="0.001"
+                    min="0"
+                    inputMode="decimal"
                     placeholder="0.000"
                     value={amount}
                     onValueChange={setAmount}
                     label="Amount"
                     labelPlacement="outside-top"
                     isDisabled={isPending}
+                    isInvalid={!!amountError}
+                    errorMessage={amountError ?? undefined}
                   />
 
                   <Select
@@ -308,21 +435,20 @@ export const TransferModal = ({
                   label="Memo (Optional)"
                   labelPlacement="outside"
                   placeholder="Enter memo..."
-                  classNames={{ input: "resize-y min-h-40px]" }}
+                  classNames={{ input: "resize-y min-h-40px" }}
                   rows={2}
                   isClearable
                   autoCapitalize="off"
                   isDisabled={isPending}
+                  isInvalid={!!memoError}
+                  errorMessage={memoError ?? undefined}
                 />
 
-                {/* Exchange Validation Warnings */}
                 {warningType && (
                   <>
                     <ExchangeValidationWarning
                       warningType={warningType}
-                      similarityPercentage={
-                        validationResult.similarityPercentage
-                      }
+                      similarityPercentage={validationResult.similarityPercentage}
                       similarAccountName={validationResult.similarAccountName}
                       currency={currency}
                     />
@@ -330,17 +456,10 @@ export const TransferModal = ({
                     <Checkbox
                       size="md"
                       isSelected={warnCheck}
-                      isDisabled={
-                        isPending ||
-                        !recipient ||
-                        !amount ||
-                        parseFloat(amount) <= 0
-                      }
+                      isDisabled={isPending || transferBlocked}
                       onValueChange={(v) => {
                         setWarnCheck(v);
-                        if (!v && confirmTransfer) {
-                          setConfirmTransfer(false);
-                        }
+                        if (!v && confirmTransfer) setConfirmTransfer(false);
                       }}
                     >
                       I have read and understood the above warnings
@@ -349,14 +468,7 @@ export const TransferModal = ({
                 )}
 
                 <Checkbox
-                  isDisabled={
-                    (warningType && !warnCheck) ||
-                    (warningType === "verified" && !memo) ||
-                    isPending ||
-                    !recipient ||
-                    !amount ||
-                    parseFloat(amount) <= 0
-                  }
+                  isDisabled={isPending || transferBlocked}
                   isSelected={confirmTransfer}
                   onValueChange={setConfirmTransfer}
                 >
@@ -369,19 +481,14 @@ export const TransferModal = ({
                   variant="flat"
                   color="primary"
                   isLoading={isPending}
-                  isDisabled={
-                    !confirmTransfer ||
-                    !recipient ||
-                    !amount ||
-                    parseFloat(amount) <= 0
-                  }
+                  isDisabled={transferBlocked}
                 >
                   Transfer
                 </Button>
               </div>
             </Tab>
 
-            <Tab key={"savings"} title="To Savings">
+            <Tab key="savings" title="To Savings">
               <div className="flex flex-col gap-4">
                 <Alert
                   color="primary"
@@ -397,38 +504,49 @@ export const TransferModal = ({
                 />
 
                 <SInput
-                  id="recipient"
+                  id="savings-recipient"
                   placeholder="Username"
                   value={savingRecipient}
-                  onValueChange={setSavingRecipient}
+                  onValueChange={(value) => {
+                    setSavingRecipient(value);
+                    setConfirmSaving(false);
+                  }}
                   label="To"
                   labelPlacement="outside-top"
                   isRequired
                   autoCapitalize="off"
                   isDisabled={isPending}
+                  isInvalid={!!savingsRecipientError}
+                  errorMessage={savingsRecipientError ?? undefined}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <Input
                     id="savings-amount"
                     type="number"
                     step="0.001"
+                    min="0"
+                    inputMode="decimal"
                     placeholder="0.000"
                     value={amount}
                     onValueChange={setAmount}
                     label="Amount"
                     labelPlacement="outside-top"
                     isDisabled={isPending}
+                    isInvalid={!!amountError}
+                    errorMessage={amountError ?? undefined}
                   />
 
                   <Select
                     selectedKeys={[currency]}
                     onSelectionChange={(key) =>
-                      setCurrency(key.currentKey?.toString() as any)
+                      setCurrency(key.currentKey?.toString() as Currencies)
                     }
+                    disallowEmptySelection
                     isDisabled={isPending}
                     label="Currency"
                     labelPlacement="outside"
+                    selectionMode="single"
                   >
                     <SelectItem key="STEEM">STEEM</SelectItem>
                     <SelectItem key="SBD">SBD</SelectItem>
@@ -436,7 +554,7 @@ export const TransferModal = ({
                 </div>
 
                 <Checkbox
-                  isDisabled={isPending || !amount || parseFloat(amount) <= 0}
+                  isDisabled={isPending || savingsBlocked}
                   isSelected={confirmSaving}
                   onValueChange={setConfirmSaving}
                 >
@@ -446,9 +564,7 @@ export const TransferModal = ({
                 <Button
                   onPress={() => handleTransfer(true)}
                   className="w-full"
-                  isDisabled={
-                    !confirmSaving || !amount || parseFloat(amount) <= 0
-                  }
+                  isDisabled={savingsBlocked}
                   variant="flat"
                   color="primary"
                   isLoading={isPending}
@@ -457,7 +573,8 @@ export const TransferModal = ({
                 </Button>
               </div>
             </Tab>
-            <Tab key={"convert"} title="Convert SBD">
+
+            <Tab key="convert" title="Convert SBD">
               <div className="flex flex-col gap-4">
                 <Alert
                   color="primary"
@@ -475,20 +592,20 @@ export const TransferModal = ({
                   id="convert-amount"
                   type="number"
                   step="0.001"
+                  min="0"
+                  inputMode="decimal"
                   placeholder="0.000"
                   value={convertAmount}
                   onValueChange={setConvertAmount}
                   label="Amount (SBD)"
                   labelPlacement="outside-top"
                   isDisabled={isPending}
+                  isInvalid={!!convertError}
+                  errorMessage={convertError ?? undefined}
                 />
 
                 <Checkbox
-                  isDisabled={
-                    isPending ||
-                    !convertAmount ||
-                    parseFloat(convertAmount) <= 0
-                  }
+                  isDisabled={isPending || convertBlocked}
                   isSelected={confirmConvert}
                   onValueChange={setConfirmConvert}
                 >
@@ -498,11 +615,7 @@ export const TransferModal = ({
                 <Button
                   onPress={handleConvert}
                   className="w-full"
-                  isDisabled={
-                    !confirmConvert ||
-                    !convertAmount ||
-                    parseFloat(convertAmount) <= 0
-                  }
+                  isDisabled={convertBlocked}
                   variant="flat"
                   color="primary"
                   isLoading={isPending}
