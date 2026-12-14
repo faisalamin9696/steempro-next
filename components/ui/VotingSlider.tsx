@@ -103,7 +103,11 @@ function VotingSlider(props: Props) {
               estimatedValue > 0 ? ` (~$${estimatedValue.toFixed(3)})` : ""
             }`
           }
-          label={`~${loginData.upvote_mana_percent}% VP`}
+          label={`~${
+            isDownvote
+              ? loginData.downvote_mana_percent
+              : loginData.upvote_mana_percent
+          }% VP`}
           marks={[
             { value: 0, label: "0" },
             { value: 25, label: "25%" },

@@ -66,13 +66,34 @@ function PostVoteButton(props: Props) {
           useKeychain,
         );
 
-        const vote_value = calculateVoteValue(
-          loginData,
-          weight,
-          globalProps.fund_per_rshare,
-          globalProps.median_price,
-          isDownvote,
+        const valueFor = (w: number, down: boolean) =>
+          calculateVoteValue(
+            loginData,
+            w,
+            globalProps.fund_per_rshare,
+            globalProps.median_price,
+            down,
+          );
+
+        // `calculateVoteValue` returns a positive magnitude (the slider shows
+        // it as "~$x"), so the direction has to be applied here. It was not:
+        // a downvote added its value to the payout, which is why downvoting
+        // made the number go up. The chain floors pending payout at zero, so
+        // this display does too.
+        const prevPercent = Math.abs(
+          Number(comment.observer_vote_percent ?? 0),
         );
+        const prevWasDown = Number(comment.observer_vote ?? 0) < 0;
+        const removedValue = valueFor(prevPercent, prevWasDown);
+        const payoutDelta = isRemoved
+          ? prevPercent > 0
+            ? // Removing a vote reverses it: an upvote gives its value back,
+              // a downvote takes its penalty back.
+              prevWasDown
+              ? removedValue
+              : -removedValue
+            : 0
+          : (isDownvote ? -1 : 1) * valueFor(weight, Boolean(isDownvote));
 
         const power_usage = calculatePowerUsage(weight);
 
@@ -86,7 +107,7 @@ function PostVoteButton(props: Props) {
             // correct observer state
             observer_vote: isRemoved ? 0 : direction,
             observer_vote_percent: isRemoved ? 0 : direction * weight,
-            payout: comment.payout + vote_value,
+            payout: Math.max(0, comment.payout + payoutDelta),
           }),
         );
 
