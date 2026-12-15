@@ -23,7 +23,6 @@ import { useAppSelector } from "@/hooks/redux/store";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccountsContext } from "../auth/AccountsContext";
-import NotificationsModal from "../notifications/NotificationsModal";
 
 const ICON_SIZE = 20;
 
@@ -35,7 +34,6 @@ export function MobileNavbar() {
   const { manageAccounts } = useAccountsContext();
 
   const [showScrollUp, setShowScrollUp] = useState(false);
-  const [isNotificationsModal, setIsNotificationsModal] = useState(false);
 
   const commonData = useAppSelector((s) => s.commonReducer.values);
   const unreadCount =
@@ -77,12 +75,7 @@ export function MobileNavbar() {
           if (!isAuth) {
             e.preventDefault();
             manageAccounts();
-            return;
           }
-          // A popup is faster than a route change; the page link stays in the
-          // modal footer for anyone who wants the full history.
-          e.preventDefault();
-          setIsNotificationsModal(true);
         },
         icon: Bell,
         active: pathname?.includes(`/@${username}/notifications`),
@@ -152,9 +145,6 @@ export function MobileNavbar() {
             <Link
               key={item.key}
               aria-label={ariaLabel}
-              aria-haspopup={
-                item.key === "notifications" && isAuth ? "dialog" : undefined
-              }
               href={item.href}
               onClick={(e) => {
                 if (item.href === "") e.preventDefault();
@@ -233,9 +223,6 @@ export function MobileNavbar() {
             <Link
               key={item.key}
               aria-label={ariaLabel}
-              aria-haspopup={
-                item.key === "notifications" && isAuth ? "dialog" : undefined
-              }
               href={item.href}
               onClick={(e) => {
                 if (item.href === "") e.preventDefault();
@@ -329,11 +316,6 @@ export function MobileNavbar() {
           );
         })}
       </nav>
-
-      <NotificationsModal
-        isOpen={isNotificationsModal}
-        onOpenChange={setIsNotificationsModal}
-      />
     </div>
   );
 }
