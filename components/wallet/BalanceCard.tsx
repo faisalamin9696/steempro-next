@@ -229,23 +229,15 @@ export const BalanceCard = ({
           <CardBody className="p-4 space-y-5">
             {/* Header */}
             <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 min-w-0">
                 <div className="p-2.5 rounded-xl bg-secondary/10 text-secondary shrink-0">
                   <Zap size={22} fill="currentColor" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5">
                     <p className="text-xs font-bold uppercase tracking-wider text-default-500">
                       Steem Power
                     </p>
-                    <Chip
-                      size="sm"
-                      color="secondary"
-                      variant="flat"
-                      className="h-5 text-[9px] font-black tracking-tighter uppercase px-1"
-                    >
-                      Influence
-                    </Chip>
                     <Tooltip
                       content={
                         <div className="px-1 py-2 max-w-xs">
@@ -253,7 +245,7 @@ export const BalanceCard = ({
                             STEEM POWER
                           </div>
                           <div className="text-tiny text-default-500">
-                            Influence tokens for post payouts and curation
+                            Staked tokens used for voting and curation
                             rewards. Earns ~2.61% APR. Cannot be transferred
                             directly.
                           </div>
@@ -266,17 +258,34 @@ export const BalanceCard = ({
                       />
                     </Tooltip>
                   </div>
-                  <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="text-2xl font-black font-mono tracking-tight text-foreground">
-                      {fmt(effectiveSP)}
-                    </span>
-                    <span className="text-xs text-secondary font-black">
-                      SP
-                    </span>
-                    <span className="text-[10px] text-default-400 font-semibold uppercase tracking-wider">
-                      Effective voting power
-                    </span>
+
+                  <div className="mt-1.5">
+                    <p className="text-[11px] font-medium text-default-500">
+                      Total stake
+                    </p>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-2xl font-black font-mono tracking-tight text-foreground">
+                        {fmt(ownSP)}
+                      </span>
+                      <span className="text-xs text-secondary font-black">
+                        SP
+                      </span>
+                      {showUsd && (
+                        <span className="text-xs text-default-400 font-medium">
+                          ≈ ${fmt(ownSP * steemUsd, 2)}
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  <Tooltip content="Your voting weight: total stake minus delegated out plus delegated in.">
+                    <p className="mt-1 text-[11px] text-default-500 cursor-help w-fit">
+                      Effective power:{" "}
+                      <span className="font-semibold font-mono text-default-700 dark:text-default-300">
+                        {fmt(effectiveSP)} SP
+                      </span>
+                    </p>
+                  </Tooltip>
                 </div>
               </div>
 
@@ -288,14 +297,11 @@ export const BalanceCard = ({
             </div>
 
             {/* Plain-language summary: the SP numbers users actually ask about,
-                always visible, each with what it means. */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                always visible, each with what it means. Total stake lives in the
+                header, so only the delegation and spendable figures remain here. */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <SpStat
-                label="Your stake"
-                value={fmt(ownSP, 0)}
-                hint="Steem Power you own. It includes what you delegate to others."
-              />
-              <SpStat
+                className="col-span-2 sm:col-span-1"
                 label="Available"
                 value={fmt(availableSP, 3)}
                 hint="Can be delegated or powered down right now."
@@ -305,13 +311,13 @@ export const BalanceCard = ({
                 label="Delegated in"
                 value={`+${fmt(inSP, 0)}`}
                 tone="text-success"
-                hint="SP other accounts lend to you. It counts towards your votes."
+                hint="SP other accounts lend to you. It counts towards your effective power."
               />
               <SpStat
                 label="Delegated out"
                 value={`-${fmt(outSP, 0)}`}
                 tone="text-danger"
-                hint="SP you lend to others. You keep it, but it does not vote for you."
+                hint="SP you lend to others. You keep it, but it does not add to your effective power."
               />
             </div>
 
@@ -386,7 +392,7 @@ export const BalanceCard = ({
             {/* Visual Equation Breakdown */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               {/* Own SP */}
-              <Tooltip content="Steem Power you purchased or earned from rewards. It belongs fully to you.">
+              <Tooltip content="Total Steem Power you own. It includes the part you delegate to others.">
                 <div className="flex-1 flex flex-row sm:flex-col items-center justify-between sm:justify-center p-2.5 bg-content1 border border-default-200 rounded-lg shadow-sm hover:border-primary/50 transition-all group cursor-help">
                   <div className="flex items-center gap-1.5 sm:flex-col">
                     <Landmark
@@ -394,7 +400,7 @@ export const BalanceCard = ({
                       className="text-muted group-hover:text-primary transition-colors"
                     />
                     <span className="text-[10px] uppercase font-bold text-default-500 tracking-wider">
-                      Your stake
+                      Total stake
                     </span>
                   </div>
                   <span className="text-xs font-bold font-mono mt-0.5 text-foreground">
@@ -412,7 +418,7 @@ export const BalanceCard = ({
               </div>
 
               {/* Delegated In */}
-              <Tooltip content="Steem Power lent to you by other users, which increases your active voting weight and resource credits.">
+              <Tooltip content="Steem Power lent to you by other users, which increases your effective power and resource credits.">
                 <div className="flex-1 flex flex-row sm:flex-col items-center justify-between sm:justify-center p-2.5 bg-content1 border border-default-200 rounded-lg shadow-sm hover:border-success/50 transition-all group cursor-help">
                   <div className="flex items-center gap-1.5 sm:flex-col">
                     <ArrowDownToLine
@@ -438,7 +444,7 @@ export const BalanceCard = ({
               </div>
 
               {/* Delegated Out */}
-              <Tooltip content="Steem Power you lent to other users, curation trails, or communities. This temporarily reduces your voting power.">
+              <Tooltip content="Steem Power you lent to other users, curation trails, or communities. This reduces your effective power.">
                 <div className="flex-1 flex flex-row sm:flex-col items-center justify-between sm:justify-center p-2.5 bg-content1 border border-default-200 rounded-lg shadow-sm hover:border-danger/50 transition-all group cursor-help">
                   <div className="flex items-center gap-1.5 sm:flex-col">
                     <ArrowUpFromLine
@@ -461,7 +467,7 @@ export const BalanceCard = ({
               </div>
 
               {/* Effective SP */}
-              <Tooltip content="Your active voting weight. This determines the exact size of your upvotes and curation earnings.">
+              <Tooltip content="Your voting weight: total stake minus delegated out plus delegated in.">
                 <div className="flex-1 flex flex-row sm:flex-col items-center justify-between sm:justify-center p-2.5 bg-secondary/5 border border-secondary/20 rounded-lg shadow-sm group cursor-help">
                   <div className="flex items-center gap-1.5 sm:flex-col">
                     <Zap
@@ -470,7 +476,7 @@ export const BalanceCard = ({
                       className="text-secondary"
                     />
                     <span className="text-[10px] uppercase font-bold text-secondary tracking-wider">
-                      Effective SP
+                      Effective power
                     </span>
                   </div>
                   <span className="text-xs font-black font-mono mt-0.5 text-secondary">
@@ -595,12 +601,14 @@ function SpStat({
   hint,
   tone,
   highlight,
+  className,
 }: {
   label: string;
   value: string;
   hint: string;
   tone?: string;
   highlight?: boolean;
+  className?: string;
 }) {
   return (
     <Tooltip content={hint} className="max-w-[220px]">
@@ -609,12 +617,14 @@ function SpStat({
           highlight
             ? "border-secondary/30 bg-secondary/5 hover:border-secondary/60"
             : "border-default-200/50 bg-default-100/50 hover:border-default-300"
-        }`}
+        } ${className ?? ""}`}
       >
         <span className="text-[9px] font-bold uppercase tracking-wider text-default-400">
           {label}
         </span>
-        <span className={`font-mono text-sm font-black ${tone ?? "text-foreground"}`}>
+        <span
+          className={`font-mono text-sm font-black whitespace-nowrap ${tone ?? "text-foreground"}`}
+        >
           {value}
           <span className="ml-0.5 text-[9px] font-bold text-default-400">SP</span>
         </span>
