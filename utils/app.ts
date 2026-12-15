@@ -96,6 +96,11 @@ export function getAppDetails(appStr: string | undefined): {
       ...appAssets("h4lab.com"),
       website: "https://h4lab.com",
     },
+    naheal: {
+      name: "Naheal",
+      ...appAssets("naheal.org"),
+      website: "https://naheal.org",
+    },
 
     ppebak: {
       name: "Polypunch",
